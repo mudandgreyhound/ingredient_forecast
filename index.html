@@ -240,8 +240,6 @@ async function startApp(){
   sel.innerHTML = shops.map(s=>`<option value="${s.shop_code}">${s.shop_code}${s.shop_name?" · "+s.shop_name:""}</option>`).join("");
   if(ME.role==="BRANCH"){ sel.value=ME.shop_code; sel.disabled=true; }
   load();
-  if(timer) clearInterval(timer);
-  timer=setInterval(load, 60000);
 }
 
 function setFilter(f){
@@ -286,12 +284,17 @@ function renderKPI(sum){
   html+=`<div class="kpi brass"><div class="lab">ต้นทุนสั่งซื้อ</div>
      <div class="val money mono">${money(cost)}</div></div>`;
   document.getElementById("kpis").innerHTML=html;
-  // freshness
-  const age=sum.age_min;
+// freshness — stock เป็นยอด day-end ล่าสุด (ดึง 08:00)
   const pulse=document.getElementById("pulse"), t=document.getElementById("freshTxt");
-  if(age==null){ t.textContent="ยังไม่มี stock"; pulse.classList.add("stale"); }
-  else{ t.textContent=`อัปเดต ${age} นาทีที่แล้ว`; pulse.classList.toggle("stale", age>5); }
-}
+  if(!sum.last_sync){ t.textContent="ยังไม่มี stock"; pulse.classList.add("stale"); }
+  else{
+    const d=new Date(sum.last_sync);
+    const today=new Date(); today.setHours(0,0,0,0);
+    const isToday = d>=today;
+    t.textContent = "stock ณ " + d.toLocaleDateString("th-TH",{day:"numeric",month:"short"}) +
+                    " " + d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
+    pulse.classList.toggle("stale", !isToday);  // เขียว=ข้อมูลวันนี้ / เหลือง=เก่ากว่า
+  }
 
 function renderRows(rows){
   const tb=document.getElementById("rows");
