@@ -11,53 +11,44 @@
 :root{
   --bg:#0d0e10; --panel:#16181c; --panel-2:#1d2025; --line:#2a2e35;
   --ink:#e9e7e2; --muted:#8b9099; --brass:#b48c50; --brass-2:#d4a860;
-  /* status */
   --red:#e5484d; --amber:#e6a72c; --green:#46a758; --purple:#8e5fd0; --slate:#5b7085; --gray:#5a6069;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font-family:"Noto Sans Thai","Sora",system-ui,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased}
-body{min-height:100vh}
 h1,h2,.wm{font-family:"Sora","Noto Sans Thai",sans-serif}
 .mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
 button{font-family:inherit;cursor:pointer}
 input,select{font-family:inherit}
 a{color:var(--brass-2)}
 
-/* ---------- login ---------- */
 #login{min-height:100vh;display:grid;place-items:center;padding:24px}
-.card-login{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);
-  border-radius:16px;padding:32px 28px}
+.card-login{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px 28px}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--brass);
-  box-shadow:0 0 0 4px rgba(180,140,80,.15)}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 4px rgba(180,140,80,.15)}
 .wm{font-weight:700;font-size:20px;letter-spacing:.2px}
 .sub{color:var(--muted);font-size:13px;margin:2px 0 24px}
 .field{margin-bottom:14px}
 .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
-.field input{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
-  border-radius:10px;padding:11px 13px;font-size:15px;outline:none}
+.field input{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 13px;font-size:15px;outline:none}
 .field input:focus{border-color:var(--brass)}
-.btn{background:var(--brass);color:#1a140a;border:0;border-radius:10px;padding:12px;width:100%;
-  font-weight:600;font-size:15px}
+.btn{background:var(--brass);color:#1a140a;border:0;border-radius:10px;padding:12px;width:100%;font-weight:600;font-size:15px}
 .btn:hover{background:var(--brass-2)}
 .btn:disabled{opacity:.6;cursor:default}
 .err{color:var(--red);font-size:13px;margin-top:12px;min-height:18px}
 
-/* ---------- app shell ---------- */
 #app{display:none}
-header.top{position:sticky;top:0;z-index:20;background:rgba(13,14,16,.85);backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header.top{position:sticky;top:0;z-index:20;background:rgba(13,14,16,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .top .wm{font-size:17px}
 .top .spacer{flex:1}
-.fresh{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
-  background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:5px 11px}
-.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(70,167,88,.6);
-  animation:p 2.4s infinite}
+.nav{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.nav button{background:none;border:0;color:var(--muted);padding:7px 14px;border-radius:8px;font-size:13px}
+.nav button.on{background:var(--brass);color:#1a140a;font-weight:600}
+.fresh{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:5px 11px}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);animation:p 2.4s infinite}
 .pulse.stale{background:var(--amber);animation:none}
 @keyframes p{0%{box-shadow:0 0 0 0 rgba(70,167,88,.5)}70%{box-shadow:0 0 0 7px rgba(70,167,88,0)}100%{box-shadow:0 0 0 0 rgba(70,167,88,0)}}
-select.shop{background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
-  padding:8px 12px;font-size:14px;outline:none}
+select.shop{background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 12px;font-size:14px;outline:none}
 select.shop:focus{border-color:var(--brass)}
 .who{font-size:13px;color:var(--muted)}
 .who b{color:var(--ink);font-weight:600}
@@ -65,34 +56,26 @@ select.shop:focus{border-color:var(--brass)}
 .link:hover{color:var(--ink);border-color:var(--brass)}
 
 main{padding:20px;max-width:1200px;margin:0 auto}
-
-/* ---------- KPI ---------- */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
 .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gray)}
 .kpi.red::before{background:var(--red)} .kpi.amber::before{background:var(--amber)}
 .kpi.green::before{background:var(--green)} .kpi.purple::before{background:var(--purple)}
 .kpi.brass::before{background:var(--brass)}
-.kpi .lab{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.kpi .lab{font-size:12px;color:var(--muted)}
 .kpi .val{font-size:30px;font-weight:600;margin-top:6px;line-height:1}
 .kpi .val.money{font-size:24px}
-.kpi small{color:var(--muted);font-size:12px;font-weight:400}
 
-/* ---------- controls ---------- */
 .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.search{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);color:var(--ink);
-  border-radius:10px;padding:10px 14px;font-size:14px;outline:none}
+.search{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;outline:none}
 .search:focus{border-color:var(--brass)}
-.chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:20px;
-  padding:8px 14px;font-size:13px}
+.chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:20px;padding:8px 14px;font-size:13px}
 .chip.on{background:var(--brass);color:#1a140a;border-color:var(--brass);font-weight:600}
 .toggle{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;user-select:none}
 
-/* ---------- table ---------- */
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 table{width:100%;border-collapse:collapse;font-size:14px}
-thead th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;
-  letter-spacing:.4px;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.4px;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 th.num,td.num{text-align:right}
 tbody td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:last-child td{border-bottom:0}
@@ -110,23 +93,41 @@ tbody tr:hover{background:var(--panel-2)}
 .b-AUDIT{background:rgba(142,95,208,.16);color:#c3a2f0}
 .b-MANUAL{background:rgba(91,112,133,.18);color:#a9bccf}
 .b-NODATA{background:rgba(90,96,105,.2);color:#9aa0a8}
-.parinput{width:66px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
-  border-radius:7px;padding:5px 7px;font-size:13px;text-align:right;outline:none}
+.parinput{width:66px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:5px 7px;font-size:13px;text-align:right;outline:none}
 .parinput:focus{border-color:var(--brass)}
 .neg{color:#ff9a9d}
 .empty{padding:48px;text-align:center;color:var(--muted)}
 .foot{color:var(--muted);font-size:12px;margin:14px 2px 40px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .loading{padding:40px;text-align:center;color:var(--muted)}
-@media(max-width:640px){
-  main{padding:14px}
-  .hide-sm{display:none}
-  .kpi .val{font-size:24px}
-}
+
+/* admin */
+#admin{display:none}
+.pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--panel-2);color:var(--muted)}
+.pill.on{background:rgba(70,167,88,.15);color:#7ed492}
+.mini{background:none;border:1px solid var(--line);color:var(--brass-2);border-radius:8px;padding:6px 12px;font-size:13px}
+.mini:hover{border-color:var(--brass)}
+.mini.danger{color:#ff9a9d}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:50;padding:20px}
+.overlay.show{display:grid}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:100%;max-width:620px;max-height:88vh;overflow:auto;padding:24px}
+.modal h2{margin:0 0 2px;font-size:19px}
+.modal .msub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.defrow{display:flex;gap:12px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.defrow label{font-size:12px;color:var(--muted)}
+.defrow input{width:80px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 9px;text-align:right;outline:none}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 18px}
+.shopchk{display:flex;align-items:center;gap:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;cursor:pointer;user-select:none}
+.shopchk input{accent-color:var(--brass);width:16px;height:16px}
+.shopchk.act{border-color:rgba(70,167,88,.5)}
+.mactions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.helpers{display:flex;gap:8px}
+@media(max-width:640px){main{padding:14px}.hide-sm{display:none}.kpi .val{font-size:24px}}
 </style>
 </head>
 <body>
 
-<!-- ==================== LOGIN ==================== -->
 <div id="login">
   <div class="card-login">
     <div class="brand"><span class="dot"></span><span class="wm">Ingredient Forecast</span></div>
@@ -138,11 +139,14 @@ tbody tr:hover{background:var(--panel-2)}
   </div>
 </div>
 
-<!-- ==================== APP ==================== -->
 <div id="app">
   <header class="top">
-    <span class="dot" style="width:11px;height:11px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 4px rgba(180,140,80,.15)"></span>
+    <span class="dot"></span>
     <span class="wm">Ingredient Forecast</span>
+    <div class="nav" id="nav" style="display:none">
+      <button id="navDash" class="on" onclick="showView('dash')">Dashboard</button>
+      <button id="navAdmin" onclick="showView('admin')">จัดการ Item</button>
+    </div>
     <select class="shop" id="shopSel" onchange="load()"></select>
     <span class="fresh"><span class="pulse" id="pulse"></span><span id="freshTxt">—</span></span>
     <span class="spacer"></span>
@@ -150,9 +154,9 @@ tbody tr:hover{background:var(--panel-2)}
     <button class="link" onclick="logout()">ออกจากระบบ</button>
   </header>
 
-  <main>
+  <!-- DASHBOARD -->
+  <main id="viewDash">
     <div class="kpis" id="kpis"></div>
-
     <div class="controls">
       <input class="search" id="q" placeholder="ค้นหารหัส/ชื่อวัตถุดิบ…" oninput="debouncedLoad()">
       <button class="chip" data-f="all" onclick="setFilter('all')">ทั้งหมด</button>
@@ -162,34 +166,66 @@ tbody tr:hover{background:var(--panel-2)}
       <label class="toggle"><input type="checkbox" id="onlyOrder" onchange="load()"> เฉพาะที่ต้องสั่ง</label>
       <button class="link" onclick="exportCSV()">⬇ Export ใบสั่ง</button>
     </div>
-
     <div class="tablewrap">
       <table>
         <thead><tr>
-          <th>วัตถุดิบ</th>
-          <th class="num">คงเหลือ</th>
-          <th class="num">Min</th>
-          <th class="num">Max</th>
-          <th class="num">ต้องสั่ง</th>
-          <th class="num hide-sm">ต้นทุน</th>
-          <th>สถานะ</th>
+          <th>วัตถุดิบ</th><th class="num">คงเหลือ</th><th class="num">Min</th><th class="num">Max</th>
+          <th class="num">ต้องสั่ง</th><th class="num hide-sm">ต้นทุน</th><th>สถานะ</th>
         </tr></thead>
         <tbody id="rows"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
       </table>
     </div>
-    <div class="foot">
-      <span id="countTxt"></span>
-      <span>อัปเดตอัตโนมัติทุก 60 วินาที · stock sync ทุก 2 นาที</span>
-    </div>
+    <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00</span></div>
   </main>
+
+  <!-- ADMIN: จัดการ item -->
+  <main id="admin">
+    <div class="controls">
+      <input class="search" id="itemQ" placeholder="ค้นหา item ที่จะจัดการ (รหัส/ชื่อ)…" oninput="debouncedItems()">
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>วัตถุดิบ</th><th>หน่วย</th><th class="num">สาขาที่ใช้</th><th></th>
+        </tr></thead>
+        <tbody id="itemRows"><tr><td colspan="4" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="itemCount"></span><span>ตั้งได้ว่าสาขาไหนเห็น item · แก้ Min/Max · เพิ่ม/ลบ</span></div>
+  </main>
+</div>
+
+<!-- MODAL: visibility รายสาขา -->
+<div class="overlay" id="ov">
+  <div class="modal">
+    <h2 id="mTitle">—</h2>
+    <div class="msub" id="mSub"></div>
+    <div class="defrow">
+      <span style="color:var(--muted);font-size:13px">ค่าเริ่มต้นสำหรับสาขาที่เพิ่งเปิด:</span>
+      <label>Min <input id="mMin" class="mono" type="number" step="any"></label>
+      <label>Max <input id="mMax" class="mono" type="number" step="any"></label>
+    </div>
+    <div class="helpers">
+      <button class="mini" onclick="chkAll(true)">เลือกทุกสาขา</button>
+      <button class="mini" onclick="chkAll(false)">ล้างทั้งหมด</button>
+    </div>
+    <div class="shopgrid" id="mShops"></div>
+    <div class="mactions">
+      <button class="mini danger" onclick="deleteItemAll()">ลบ item นี้ทุกสาขา</button>
+      <div style="display:flex;gap:10px">
+        <button class="link" onclick="closeModal()">ยกเลิก</button>
+        <button class="btn" style="width:auto;padding:10px 22px" onclick="saveVisibility()">บันทึก</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
 const API = "https://forecast.mobile1234.site";
 let TOKEN = localStorage.getItem("if_token") || "";
 let ME = JSON.parse(localStorage.getItem("if_me") || "null");
-let FILTER = "all";
-let timer = null, dq = null;
+let FILTER = "all", VIEW = "dash";
+let dq = null, dqi = null, MITEM = null;
 
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
 const fmt = (n,d=2)=> n==null? "–" : Number(n).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:d});
@@ -206,7 +242,6 @@ async function api(path, opts={}){
   return r.json();
 }
 
-/* ---------- auth ---------- */
 async function doLogin(){
   const btn=document.getElementById("loginBtn"), err=document.getElementById("loginErr");
   err.textContent=""; btn.disabled=true; btn.textContent="กำลังเข้าสู่ระบบ…";
@@ -223,24 +258,32 @@ async function doLogin(){
 }
 function logout(){
   TOKEN=""; ME=null; localStorage.removeItem("if_token"); localStorage.removeItem("if_me");
-  if(timer) clearInterval(timer);
   document.getElementById("app").style.display="none";
   document.getElementById("login").style.display="grid";
 }
 
-/* ---------- app ---------- */
 async function startApp(){
   document.getElementById("login").style.display="none";
   document.getElementById("app").style.display="block";
   document.getElementById("whoName").textContent=ME.full_name||ME.user_id;
   document.getElementById("whoRole").textContent = ME.role==="ADMIN"?"ผู้ดูแล":"สาขา "+(ME.shop_code||"");
-  // shop selector
+  document.getElementById("nav").style.display = ME.role==="ADMIN"?"flex":"none";
   const sel=document.getElementById("shopSel");
   const shops = await api("/api/shops");
   sel.innerHTML = shops.map(s=>`<option value="${s.shop_code}">${s.shop_code}${s.shop_name?" · "+s.shop_name:""}</option>`).join("");
   if(ME.role==="BRANCH"){ sel.value=ME.shop_code; sel.disabled=true; }
-  load();
-  // stock อัปเดตวันละครั้ง (day-end) ไม่ต้อง refresh ถี่
+  showView("dash");
+}
+
+function showView(v){
+  VIEW=v;
+  document.getElementById("viewDash").style.display = v==="dash"?"block":"none";
+  document.getElementById("admin").style.display = v==="admin"?"block":"none";
+  document.getElementById("navDash").classList.toggle("on", v==="dash");
+  document.getElementById("navAdmin").classList.toggle("on", v==="admin");
+  document.getElementById("shopSel").style.display = v==="dash"?"":"none";
+  document.querySelector(".fresh").style.display = v==="dash"?"":"none";
+  if(v==="dash") load(); else loadItems();
 }
 
 function setFilter(f){
@@ -255,10 +298,8 @@ async function load(){
   const q=document.getElementById("q").value.trim();
   const only=document.getElementById("onlyOrder").checked;
   try{
-    // KPI
     const sum=await api("/api/forecast/summary?shop="+encodeURIComponent(shop));
     renderKPI(sum);
-    // board
     let url="/api/forecast?shop="+encodeURIComponent(shop)+"&limit=2000";
     if(only) url+="&only_order=true";
     else if(FILTER!=="all") url+="&status="+FILTER;
@@ -267,33 +308,27 @@ async function load(){
     renderRows(d.rows);
     document.getElementById("countTxt").textContent=`แสดง ${d.count.toLocaleString()} รายการ`;
   }catch(e){
-    document.getElementById("rows").innerHTML=`<tr><td colspan="7" class="empty">โหลดข้อมูลไม่สำเร็จ — ${e.message}</td></tr>`;
+    document.getElementById("rows").innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`;
   }
 }
 
 function renderKPI(sum){
   const m=Object.fromEntries((sum.kpi||[]).map(k=>[k.status,k]));
   const cost=(sum.kpi||[]).reduce((a,k)=>a+(Number(k.cost)||0),0);
-  const cards=[
-    {k:"REORDER",cls:"red",lab:"สั่งด่วน"},
-    {k:"WATCH",cls:"amber",lab:"ใกล้หมด"},
-    {k:"OK",cls:"green",lab:"พอ"},
-    {k:"AUDIT",cls:"purple",lab:"ตรวจสอบ"},
-  ];
+  const cards=[{k:"REORDER",cls:"red",lab:"สั่งด่วน"},{k:"WATCH",cls:"amber",lab:"ใกล้หมด"},
+    {k:"OK",cls:"green",lab:"พอ"},{k:"AUDIT",cls:"purple",lab:"ตรวจสอบ"}];
   let html=cards.map(c=>`<div class="kpi ${c.cls}"><div class="lab">${c.lab}</div>
      <div class="val mono">${(m[c.k]?.n||0).toLocaleString()}</div></div>`).join("");
   html+=`<div class="kpi brass"><div class="lab">ต้นทุนสั่งซื้อ</div>
      <div class="val money mono">${money(cost)}</div></div>`;
   document.getElementById("kpis").innerHTML=html;
-  // freshness — stock เป็นยอด day-end ล่าสุด (ดึง 08:00 ก่อนร้านเปิด)
   const pulse=document.getElementById("pulse"), t=document.getElementById("freshTxt");
   if(!sum.last_sync){ t.textContent="ยังไม่มี stock"; pulse.classList.add("stale"); }
   else{
-    const d=new Date(sum.last_sync);
-    const today=new Date(); today.setHours(0,0,0,0);
+    const d=new Date(sum.last_sync); const today=new Date(); today.setHours(0,0,0,0);
     t.textContent="stock ณ "+d.toLocaleDateString("th-TH",{day:"numeric",month:"short"})+
                   " "+d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
-    pulse.classList.toggle("stale", d<today);   // เขียว=วันนี้ / เหลือง=เก่ากว่า
+    pulse.classList.toggle("stale", d<today);
   }
 }
 
@@ -315,22 +350,16 @@ function renderRows(rows){
     const cost = Number(r.order_cost)>0? `<span class="mono">${money(r.order_cost)}</span>` : `<span class="code">–</span>`;
     return `<tr class="stbar ${st}">
       <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
-      <td class="num">${stock}</td>
-      <td class="num">${minCell}</td>
-      <td class="num">${maxCell}</td>
-      <td class="num">${sug}</td>
-      <td class="num hide-sm">${cost}</td>
-      <td><span class="badge b-${st}">${STLABEL[st]||st}</span></td>
-    </tr>`;
+      <td class="num">${stock}</td><td class="num">${minCell}</td><td class="num">${maxCell}</td>
+      <td class="num">${sug}</td><td class="num hide-sm">${cost}</td>
+      <td><span class="badge b-${st}">${STLABEL[st]||st}</span></td></tr>`;
   }).join("");
 }
 
 async function savePar(shop,item,which,val){
   const body = which==="min"? {min_qty:val===""?null:Number(val)} : {max_qty:val===""?null:Number(val)};
-  try{ await api(`/api/par/${encodeURIComponent(shop)}/${encodeURIComponent(item)}`,
-        {method:"PUT",body:JSON.stringify(body)});
-    load();
-  }catch(e){ alert("บันทึกไม่สำเร็จ: "+e.message); }
+  try{ await api(`/api/par/${encodeURIComponent(shop)}/${encodeURIComponent(item)}`,{method:"PUT",body:JSON.stringify(body)}); load(); }
+  catch(e){ alert("บันทึกไม่สำเร็จ: "+e.message); }
 }
 
 async function exportCSV(){
@@ -340,16 +369,72 @@ async function exportCSV(){
   const lines=[head.join(",")].concat(d.rows.map(r=>
     head.map(h=>{ let v=r[h]??""; v=String(v).replace(/"/g,'""'); return /[",\n]/.test(v)?`"${v}"`:v; }).join(",")));
   const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);
-  a.download=`order_${shop}_${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`order_${shop}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
 }
 
-// enter to login
-document.getElementById("p").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
+/* ---------- admin: จัดการ item ---------- */
+function debouncedItems(){ clearTimeout(dqi); dqi=setTimeout(loadItems,350); }
 
-// boot
+async function loadItems(){
+  const q=document.getElementById("itemQ").value.trim();
+  const tb=document.getElementById("itemRows");
+  try{
+    const d=await api("/api/items?limit=300"+(q?"&q="+encodeURIComponent(q):""));
+    if(!d.rows.length){ tb.innerHTML=`<tr><td colspan="4" class="empty">ไม่พบ item</td></tr>`; }
+    else tb.innerHTML=d.rows.map(r=>`<tr>
+       <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code}</div></td>
+       <td class="code">${r.unit||''}</td>
+       <td class="num"><span class="pill ${r.active_shops>0?'on':''}">${r.active_shops}/${r.total_shops||0} สาขา</span></td>
+       <td class="num"><button class="mini" onclick="openItem('${r.item_code}','${(r.item_name||'').replace(/'/g,"")}')">ตั้งสาขา</button></td>
+     </tr>`).join("");
+    document.getElementById("itemCount").textContent=`${d.rows.length} item`;
+  }catch(e){ tb.innerHTML=`<tr><td colspan="4" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`; }
+}
+
+async function openItem(item,name){
+  MITEM=item;
+  document.getElementById("mTitle").textContent=name||item;
+  document.getElementById("mSub").textContent=item+" · เลือกสาขาที่ให้เห็น item นี้";
+  document.getElementById("mMin").value=""; document.getElementById("mMax").value="";
+  document.getElementById("mShops").innerHTML='<div class="loading">กำลังโหลด…</div>';
+  document.getElementById("ov").classList.add("show");
+  try{
+    const d=await api(`/api/item/${encodeURIComponent(item)}/shops`);
+    document.getElementById("mShops").innerHTML=d.shops.map(s=>{
+      const on=Number(s.is_active)===1;
+      return `<label class="shopchk ${on?'act':''}">
+        <input type="checkbox" ${on?'checked':''} value="${s.shop_code}" onchange="this.parentElement.classList.toggle('act',this.checked)">
+        <span>${s.shop_code}${s.shop_name?" · "+s.shop_name:""}</span></label>`;
+    }).join("");
+  }catch(e){ document.getElementById("mShops").innerHTML=`<div class="empty">${e.message}</div>`; }
+}
+function closeModal(){ document.getElementById("ov").classList.remove("show"); MITEM=null; }
+function chkAll(v){ document.querySelectorAll("#mShops input").forEach(c=>{c.checked=v;c.parentElement.classList.toggle("act",v);}); }
+
+async function saveVisibility(){
+  if(!MITEM) return;
+  const active=[...document.querySelectorAll("#mShops input:checked")].map(c=>c.value);
+  const mn=document.getElementById("mMin").value, mx=document.getElementById("mMax").value;
+  const body={active_shops:active};
+  if(mn!=="") body.min_qty=Number(mn);
+  if(mx!=="") body.max_qty=Number(mx);
+  try{
+    await api(`/api/item/${encodeURIComponent(MITEM)}/shops`,{method:"PUT",body:JSON.stringify(body)});
+    closeModal(); loadItems();
+  }catch(e){ alert("บันทึกไม่สำเร็จ: "+e.message); }
+}
+
+async function deleteItemAll(){
+  if(!MITEM) return;
+  if(!confirm("ลบ "+MITEM+" ออกจากทุกสาขา? (par หาย ต้องเพิ่มใหม่)")) return;
+  try{ await api(`/api/item/${encodeURIComponent(MITEM)}/par`,{method:"DELETE"}); closeModal(); loadItems(); }
+  catch(e){ alert("ลบไม่สำเร็จ: "+e.message); }
+}
+
+document.getElementById("p").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
+document.getElementById("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
+
 if(TOKEN && ME){ startApp(); } else { document.getElementById("login").style.display="grid"; }
 </script>
 </body>
