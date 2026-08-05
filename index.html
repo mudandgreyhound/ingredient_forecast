@@ -364,13 +364,15 @@ async function savePar(shop,item,which,val){
 
 async function exportCSV(){
   const shop=document.getElementById("shopSel").value;
-  const d=await api("/api/forecast?shop="+encodeURIComponent(shop)+"&only_order=true&limit=5000");
-  const head=["shop_code","item_code","item_name","unit","current_stock","min_qty","max_qty","suggest_qty","order_cost","status"];
-  const lines=[head.join(",")].concat(d.rows.map(r=>
-    head.map(h=>{ let v=r[h]??""; v=String(v).replace(/"/g,'""'); return /[",\n]/.test(v)?`"${v}"`:v; }).join(",")));
-  const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-  a.download=`order_${shop}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  try{
+    const r=await fetch(API+"/api/export?shop="+encodeURIComponent(shop)+"&only_order=true",
+      {headers:{"Authorization":"Bearer "+TOKEN}});
+    if(!r.ok) throw new Error("export ไม่สำเร็จ ("+r.status+")");
+    const blob=await r.blob();
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=`order_${shop}_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ alert(e.message); }
 }
 
 /* ---------- admin: จัดการ item ---------- */
