@@ -230,6 +230,9 @@ let dq = null, dqi = null, MITEM = null;
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
 const fmt = (n,d=2)=> n==null? "–" : Number(n).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:d});
 const money = n => "฿"+Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:0});
+const WEIGH = new Set(["KG","GR","G","ML","L","LT","CC","KID","GRAM","KILOGRAM","LITER","MILLILITER"]);
+const fmtQ = (v,unit)=> v==null? "–" : Number(v).toLocaleString("th-TH",
+   {minimumFractionDigits:0, maximumFractionDigits: WEIGH.has(String(unit||"").toUpperCase())?2:0});
 
 async function api(path, opts={}){
   const r = await fetch(API+path, {...opts, headers:{
@@ -339,14 +342,14 @@ function renderRows(rows){
   tb.innerHTML=rows.map(r=>{
     const st=r.status;
     const stock = r.current_stock==null? '<span class="code">–</span>'
-       : `<span class="mono ${Number(r.current_stock)<0?'neg':''}">${fmt(r.current_stock)}</span>`;
+       : `<span class="mono ${Number(r.current_stock)<0?'neg':''}">${fmtQ(r.current_stock,r.unit)}</span>`;
     const minCell = admin
       ? `<input class="parinput mono" value="${r.min_qty??''}" onchange="savePar('${r.shop_code}','${r.item_code}','min',this.value)">`
-      : `<span class="mono">${fmt(r.min_qty)}</span>`;
+      : `<span class="mono">${fmtQ(r.min_qty,r.unit)}</span>`;
     const maxCell = admin
       ? `<input class="parinput mono" value="${r.max_qty??''}" onchange="savePar('${r.shop_code}','${r.item_code}','max',this.value)">`
-      : `<span class="mono">${fmt(r.max_qty)}</span>`;
-    const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmt(r.suggest_qty)}</span>` : `<span class="code">–</span>`;
+      : `<span class="mono">${fmtQ(r.max_qty,r.unit)}</span>`;
+    const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmtQ(r.suggest_qty,r.unit)}</span>` : `<span class="code">–</span>`;
     const cost = Number(r.order_cost)>0? `<span class="mono">${money(r.order_cost)}</span>` : `<span class="code">–</span>`;
     return `<tr class="stbar ${st}">
       <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
