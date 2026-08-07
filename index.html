@@ -367,9 +367,15 @@ async function savePar(shop,item,which,val){
 
 async function exportCSV(){
   const shop=document.getElementById("shopSel").value;
+  const qv=document.getElementById("q").value.trim();
+  const only=document.getElementById("onlyOrder").checked;
+  // export ตามที่กำลังกรองบนหน้าจอ (default = ทั้งหน้า ให้ chef ตัดสินใจ)
+  let url=API+"/api/export?shop="+encodeURIComponent(shop);
+  if(only) url+="&only_order=true";
+  else if(FILTER!=="all") url+="&status="+FILTER;
+  if(qv) url+="&q="+encodeURIComponent(qv);
   try{
-    const r=await fetch(API+"/api/export?shop="+encodeURIComponent(shop)+"&only_order=true",
-      {headers:{"Authorization":"Bearer "+TOKEN}});
+    const r=await fetch(url,{headers:{"Authorization":"Bearer "+TOKEN}});
     if(!r.ok) throw new Error("export ไม่สำเร็จ ("+r.status+")");
     const blob=await r.blob();
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
