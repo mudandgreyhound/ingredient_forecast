@@ -102,6 +102,7 @@ tbody tr:hover{background:var(--panel-2)}
 
 /* admin */
 #admin{display:none}
+#central{display:none}
 .pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--panel-2);color:var(--muted)}
 .pill.on{background:rgba(70,167,88,.15);color:#7ed492}
 .mini{background:none;border:1px solid var(--line);color:var(--brass-2);border-radius:8px;padding:6px 12px;font-size:13px}
@@ -146,6 +147,7 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="nav" id="nav" style="display:none">
       <button id="navDash" class="on" onclick="showView('dash')">Dashboard</button>
       <button id="navAdmin" onclick="showView('admin')">จัดการ Item</button>
+      <button id="navCentral" onclick="showView('central')">คลังกลาง</button>
     </div>
     <select class="shop" id="shopSel" onchange="load()"></select>
     <span class="fresh"><span class="pulse" id="pulse"></span><span id="freshTxt">—</span></span>
@@ -176,6 +178,30 @@ tbody tr:hover{background:var(--panel-2)}
       </table>
     </div>
     <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00</span></div>
+  </main>
+
+  <!-- CENTRAL: คลังกลาง H0013 -->
+  <main id="central">
+    <div class="kpis" id="ckpis"></div>
+    <div class="controls">
+      <input class="search" id="cq" placeholder="ค้นหา item ในคลัง…" oninput="debouncedCentral()">
+      <button class="chip" data-cf="all" onclick="setCFilter('all')">ทั้งหมด</button>
+      <button class="chip" data-cf="REORDER" onclick="setCFilter('REORDER')">ต้องสั่ง</button>
+      <button class="chip" data-cf="AUDIT" onclick="setCFilter('AUDIT')">ตรวจสอบ</button>
+      <label class="toggle"><input type="checkbox" id="onlyDemand" onchange="loadCentral()"> เฉพาะที่มี demand</label>
+      <button class="link" onclick="exportCentral()">⬇ ใบสั่งซัพพลายเออร์</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>วัตถุดิบ</th><th class="num">stock คลัง</th><th class="num">demand รวม</th>
+          <th class="num">คงเหลือสุทธิ</th><th class="num">Min</th><th class="num">Max</th>
+          <th class="num">ต้องสั่ง</th><th class="num hide-sm">สาขา</th><th>สถานะ</th>
+        </tr></thead>
+        <tbody id="crows"><tr><td colspan="9" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="ccountTxt"></span><span>demand = Σ ทุกสาขา · stock จาก AX (day-end ≤18:00)</span></div>
   </main>
 
   <!-- ADMIN: จัดการ item -->
@@ -228,6 +254,8 @@ let FILTER = "all", VIEW = "dash";
 let dq = null, dqi = null, MITEM = null;
 
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
+const CSTLABEL = {AUDIT:"ตรวจสอบ",REORDER:"ต้องสั่ง",WATCH:"ใกล้หมด",NOPAR:"ยังไม่ตั้ง par",OK:"พอ",NODATA:"ไม่มีข้อมูล"};
+let CFILTER="all", dqc=null;
 const fmt = (n,d=2)=> n==null? "–" : Number(n).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:d});
 const money = n => "฿"+Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:0});
 const WEIGH = new Set(["KG","GR","G","ML","L","LT","CC","KID","GRAM","KILOGRAM","LITER","MILLILITER"]);
@@ -270,6 +298,14 @@ async function startApp(){
   document.getElementById("app").style.display="block";
   document.getElementById("whoName").textContent=ME.full_name||ME.user_id;
   document.getElementById("whoRole").textContent = ME.role==="ADMIN"?"ผู้ดูแล":"สาขา "+(ME.shop_code||"");
+  // WAREHOUSE เข้าหน้าคลังเลย (ไม่มี nav สาขา)
+  if(ME.role==="WAREHOUSE"){
+    document.getElementById("nav").style.display="none";
+    document.getElementById("shopSel").style.display="none";
+    document.querySelector(".fresh").style.display="none";
+    showView("central");
+    return;
+  }
   document.getElementById("nav").style.display = ME.role==="ADMIN"?"flex":"none";
   const sel=document.getElementById("shopSel");
   const shops = await api("/api/shops");
@@ -282,11 +318,13 @@ function showView(v){
   VIEW=v;
   document.getElementById("viewDash").style.display = v==="dash"?"block":"none";
   document.getElementById("admin").style.display = v==="admin"?"block":"none";
+  document.getElementById("central").style.display = v==="central"?"block":"none";
   document.getElementById("navDash").classList.toggle("on", v==="dash");
   document.getElementById("navAdmin").classList.toggle("on", v==="admin");
+  const nc=document.getElementById("navCentral"); if(nc) nc.classList.toggle("on", v==="central");
   document.getElementById("shopSel").style.display = v==="dash"?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
-  if(v==="dash") load(); else loadItems();
+  if(v==="dash") load(); else if(v==="admin") loadItems(); else loadCentral();
 }
 
 function setFilter(f){
@@ -380,6 +418,91 @@ async function exportCSV(){
     const blob=await r.blob();
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
     a.download=`order_${shop}_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ alert(e.message); }
+}
+
+/* ---------- central: คลังกลาง H0013 ---------- */
+function setCFilter(f){
+  CFILTER=f;
+  document.querySelectorAll("[data-cf]").forEach(c=>c.classList.toggle("on", c.dataset.cf===f));
+  loadCentral();
+}
+function debouncedCentral(){ clearTimeout(dqc); dqc=setTimeout(loadCentral,350); }
+
+async function loadCentral(){
+  const q=document.getElementById("cq").value.trim();
+  const onlyD=document.getElementById("onlyDemand").checked;
+  try{
+    const sum=await api("/api/central/summary");
+    renderCKPI(sum);
+    let url="/api/central?limit=3000";
+    if(onlyD) url+="&only_demand=true";
+    if(CFILTER!=="all") url+="&status="+CFILTER;
+    if(q) url+="&q="+encodeURIComponent(q);
+    const d=await api(url);
+    renderCRows(d.rows);
+    document.getElementById("ccountTxt").textContent=`แสดง ${d.count.toLocaleString()} รายการ`;
+  }catch(e){
+    document.getElementById("crows").innerHTML=`<tr><td colspan="9" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`;
+  }
+}
+
+function renderCKPI(sum){
+  const m=Object.fromEntries((sum.kpi||[]).map(k=>[k.status,k]));
+  const cards=[{k:"REORDER",cls:"red",lab:"ต้องสั่ง"},{k:"AUDIT",cls:"purple",lab:"ตรวจสอบ"},
+    {k:"WATCH",cls:"amber",lab:"ใกล้หมด"},{k:"NOPAR",cls:"",lab:"ยังไม่ตั้ง par"},{k:"OK",cls:"green",lab:"พอ"}];
+  document.getElementById("ckpis").innerHTML=cards.map(c=>`<div class="kpi ${c.cls}"><div class="lab">${c.lab}</div>
+     <div class="val mono">${(m[c.k]?.n||0).toLocaleString()}</div></div>`).join("");
+}
+
+function renderCRows(rows){
+  const tb=document.getElementById("crows");
+  if(!rows.length){ tb.innerHTML=`<tr><td colspan="9" class="empty">ไม่มีรายการ</td></tr>`; return; }
+  const canEdit = ME.role==="ADMIN" || ME.role==="WAREHOUSE";
+  tb.innerHTML=rows.map(r=>{
+    const st=r.status;
+    const sc = r.stock_central==null? '<span class="code">–</span>'
+       : `<span class="mono ${Number(r.stock_central)<0?'neg':''}">${fmtQ(r.stock_central,r.unit)}</span>`;
+    const net = r.net_qty==null? '<span class="code">–</span>'
+       : `<span class="mono ${Number(r.net_qty)<0?'neg':''}">${fmtQ(r.net_qty,r.unit)}</span>`;
+    const minCell = canEdit
+      ? `<input class="parinput mono" value="${r.min_qty??''}" onchange="saveCPar('${r.item_code}','min',this.value)">`
+      : `<span class="mono">${fmtQ(r.min_qty,r.unit)}</span>`;
+    const maxCell = canEdit
+      ? `<input class="parinput mono" value="${r.max_qty??''}" onchange="saveCPar('${r.item_code}','max',this.value)">`
+      : `<span class="mono">${fmtQ(r.max_qty,r.unit)}</span>`;
+    const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmtQ(r.suggest_qty,r.unit)}</span>` : `<span class="code">–</span>`;
+    const dem = Number(r.demand_total)>0? `<span class="mono">${fmtQ(r.demand_total,r.unit)}</span>` : `<span class="code">–</span>`;
+    return `<tr class="stbar ${st}">
+      <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
+      <td class="num">${sc}</td><td class="num">${dem}</td><td class="num">${net}</td>
+      <td class="num">${minCell}</td><td class="num">${maxCell}</td>
+      <td class="num">${sug}</td>
+      <td class="num hide-sm"><span class="code">${r.n_shop||0}</span></td>
+      <td><span class="badge b-${st}">${CSTLABEL[st]||st}</span></td></tr>`;
+  }).join("");
+}
+
+async function saveCPar(item,which,val){
+  const body = which==="min"? {min_qty:val===""?null:Number(val)} : {max_qty:val===""?null:Number(val)};
+  try{ await api(`/api/central/par/${encodeURIComponent(item)}`,{method:"PUT",body:JSON.stringify(body)}); loadCentral(); }
+  catch(e){ alert("บันทึกไม่สำเร็จ: "+e.message); }
+}
+
+async function exportCentral(){
+  const q=document.getElementById("cq").value.trim();
+  const onlyD=document.getElementById("onlyDemand").checked;
+  let url=API+"/api/central/export?1=1";
+  if(onlyD) url+="&only_demand=true";
+  if(CFILTER!=="all") url+="&status="+CFILTER;
+  if(q) url+="&q="+encodeURIComponent(q);
+  try{
+    const r=await fetch(url,{headers:{"Authorization":"Bearer "+TOKEN}});
+    if(!r.ok) throw new Error("export ไม่สำเร็จ ("+r.status+")");
+    const blob=await r.blob();
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=`central_order_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   }catch(e){ alert(e.message); }
 }
