@@ -103,6 +103,7 @@ tbody tr:hover{background:var(--panel-2)}
 /* admin */
 #admin{display:none}
 #central{display:none}
+#dead{display:none}
 .pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--panel-2);color:var(--muted)}
 .pill.on{background:rgba(70,167,88,.15);color:#7ed492}
 .mini{background:none;border:1px solid var(--line);color:var(--brass-2);border-radius:8px;padding:6px 12px;font-size:13px}
@@ -190,6 +191,7 @@ tbody tr:hover{background:var(--panel-2)}
       <button class="chip" data-cf="AUDIT" onclick="setCFilter('AUDIT')">ตรวจสอบ</button>
       <label class="toggle"><input type="checkbox" id="onlyDemand" onchange="loadCentral()"> เฉพาะที่มี demand</label>
       <button class="link" onclick="exportCentral()">⬇ ใบสั่งซัพพลายเออร์</button>
+      <button class="link" onclick="showDead()">💀 Dead Stock</button>
     </div>
     <div class="tablewrap">
       <table>
@@ -202,6 +204,24 @@ tbody tr:hover{background:var(--panel-2)}
       </table>
     </div>
     <div class="foot"><span id="ccountTxt"></span><span>demand = Σ ทุกสาขา · stock จาก AX (day-end ≤18:00)</span></div>
+  </main>
+
+  <!-- CENTRAL: Dead Stock -->
+  <main id="dead">
+    <div class="controls">
+      <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
+      <input class="search" id="dq" placeholder="ค้นหา item…" oninput="debouncedDead()">
+      <button class="link" onclick="exportDead()">⬇ Export Dead Stock</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>วัตถุดิบ</th><th class="num">คงเหลือ</th><th>เบิกล่าสุด</th><th class="num">ไม่ขยับ (วัน)</th>
+        </tr></thead>
+        <tbody id="drows"><tr><td colspan="4" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="dcountTxt"></span><span>มีของแต่ไม่เบิกออกเกิน 90 วัน · "ไม่เคยเบิก" = ไม่เคยจ่ายออกเลย</span></div>
   </main>
 
   <!-- ADMIN: จัดการ item -->
@@ -319,12 +339,13 @@ function showView(v){
   document.getElementById("viewDash").style.display = v==="dash"?"block":"none";
   document.getElementById("admin").style.display = v==="admin"?"block":"none";
   document.getElementById("central").style.display = v==="central"?"block":"none";
+  document.getElementById("dead").style.display = v==="dead"?"block":"none";
   document.getElementById("navDash").classList.toggle("on", v==="dash");
   document.getElementById("navAdmin").classList.toggle("on", v==="admin");
   const nc=document.getElementById("navCentral"); if(nc) nc.classList.toggle("on", v==="central");
   document.getElementById("shopSel").style.display = v==="dash"?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
-  if(v==="dash") load(); else if(v==="admin") loadItems(); else loadCentral();
+  if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead();
 }
 
 function setFilter(f){
@@ -503,6 +524,46 @@ async function exportCentral(){
     const blob=await r.blob();
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
     a.download=`central_order_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ alert(e.message); }
+}
+
+/* ---------- central: dead stock ---------- */
+let dqd=null;
+function showDead(){ showView("dead"); }
+function debouncedDead(){ clearTimeout(dqd); dqd=setTimeout(loadDead,350); }
+
+async function loadDead(){
+  const q=document.getElementById("dq").value.trim();
+  const tb=document.getElementById("drows");
+  try{
+    const d=await api("/api/central/dead?limit=3000"+(q?"&q="+encodeURIComponent(q):""));
+    if(!d.rows.length){ tb.innerHTML=`<tr><td colspan="4" class="empty">ไม่มี dead stock 🎉</td></tr>`; }
+    else tb.innerHTML=d.rows.map(r=>{
+      const idle = r.days_idle==null
+        ? `<span class="badge b-AUDIT">ไม่เคยเบิก</span>`
+        : `<span class="mono">${Number(r.days_idle).toLocaleString()}</span>`;
+      const li = r.last_issue? new Date(r.last_issue).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"}) : "–";
+      return `<tr class="stbar AUDIT">
+        <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
+        <td class="num"><span class="mono">${fmtQ(r.stock_qty,r.unit)}</span></td>
+        <td><span class="code">${li}</span></td>
+        <td class="num">${idle}</td></tr>`;
+    }).join("");
+    document.getElementById("dcountTxt").textContent=`${d.count.toLocaleString()} รายการ dead stock`;
+  }catch(e){ tb.innerHTML=`<tr><td colspan="4" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`; }
+}
+
+async function exportDead(){
+  const q=document.getElementById("dq").value.trim();
+  let url=API+"/api/central/dead/export?1=1";
+  if(q) url+="&q="+encodeURIComponent(q);
+  try{
+    const r=await fetch(url,{headers:{"Authorization":"Bearer "+TOKEN}});
+    if(!r.ok) throw new Error("export ไม่สำเร็จ ("+r.status+")");
+    const blob=await r.blob();
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=`dead_stock_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   }catch(e){ alert(e.message); }
 }
