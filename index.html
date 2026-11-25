@@ -104,6 +104,10 @@ tbody tr:hover{background:var(--panel-2)}
 #admin{display:none}
 #central{display:none}
 #dead{display:none}
+#logs{display:none}
+.arrow{color:var(--muted);margin:0 3px}
+.ts{white-space:nowrap}
+.ip{font-size:12px;color:var(--muted)}
 .pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--panel-2);color:var(--muted)}
 .pill.on{background:rgba(70,167,88,.15);color:#7ed492}
 .mini{background:none;border:1px solid var(--line);color:var(--brass-2);border-radius:8px;padding:6px 12px;font-size:13px}
@@ -149,6 +153,7 @@ tbody tr:hover{background:var(--panel-2)}
       <button id="navDash" class="on" onclick="showView('dash')">Dashboard</button>
       <button id="navAdmin" onclick="showView('admin')">จัดการ Item</button>
       <button id="navCentral" onclick="showView('central')">คลังกลาง</button>
+      <button id="navLogs" onclick="showView('logs')">Log</button>
     </div>
     <select class="shop" id="shopSel" onchange="load()"></select>
     <span class="fresh"><span class="pulse" id="pulse"></span><span id="freshTxt">—</span></span>
@@ -238,6 +243,32 @@ tbody tr:hover{background:var(--panel-2)}
       </table>
     </div>
     <div class="foot"><span id="itemCount"></span><span>ตั้งได้ว่าสาขาไหนเห็น item · แก้ Min/Max · เพิ่ม/ลบ</span></div>
+  </main>
+
+  <!-- ADMIN: Log (แก้ par / login) -->
+  <main id="logs">
+    <div class="kpis" id="lkpis"></div>
+    <div class="controls">
+      <button class="chip" data-lt="par" onclick="setLogTab('par')">แก้ Par</button>
+      <button class="chip" data-lt="login" onclick="setLogTab('login')">Login</button>
+      <select class="shop" id="lDays" onchange="loadLogs()">
+        <option value="0">วันนี้</option><option value="7" selected>7 วัน</option>
+        <option value="30">30 วัน</option><option value="90">90 วัน</option><option value="365">1 ปี</option>
+      </select>
+      <input class="search" id="lq" placeholder="ค้นหา…" oninput="debouncedLogs()">
+      <span id="lResWrap" style="display:none;gap:8px">
+        <button class="chip" data-lr="" onclick="setLogRes('')">ทั้งหมด</button>
+        <button class="chip" data-lr="fail" onclick="setLogRes('fail')">ไม่สำเร็จ</button>
+      </span>
+      <button class="link" onclick="exportLogCSV()">⬇ CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead id="lhead"></thead>
+        <tbody id="lrows"><tr><td class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="lcountTxt"></span><span id="lnote"></span></div>
   </main>
 </div>
 
@@ -340,12 +371,15 @@ function showView(v){
   document.getElementById("admin").style.display = v==="admin"?"block":"none";
   document.getElementById("central").style.display = v==="central"?"block":"none";
   document.getElementById("dead").style.display = v==="dead"?"block":"none";
+  document.getElementById("logs").style.display = v==="logs"?"block":"none";
   document.getElementById("navDash").classList.toggle("on", v==="dash");
   document.getElementById("navAdmin").classList.toggle("on", v==="admin");
   const nc=document.getElementById("navCentral"); if(nc) nc.classList.toggle("on", v==="central");
+  document.getElementById("navLogs").classList.toggle("on", v==="logs");
   document.getElementById("shopSel").style.display = v==="dash"?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
   if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead();
+  else if(v==="logs") loadLogs();
 }
 
 function setFilter(f){
@@ -625,6 +659,125 @@ async function deleteItemAll(){
   if(!confirm("ลบ "+MITEM+" ออกจากทุกสาขา? (par หาย ต้องเพิ่มใหม่)")) return;
   try{ await api(`/api/item/${encodeURIComponent(MITEM)}/par`,{method:"DELETE"}); closeModal(); loadItems(); }
   catch(e){ alert("ลบไม่สำเร็จ: "+e.message); }
+}
+
+/* ---------- admin: log (แก้ par / login) ---------- */
+// ค่าใน log มาจากคนพิมพ์ (เช่นชื่อผู้ใช้ตอน login ผิด, user agent) → escape ทุกช่องก่อนใส่ HTML
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let LTAB="par", LRES="", dql=null, LROWS=[];
+const ACTLABEL={INSERT:"เพิ่ม",UPDATE:"แก้",DELETE:"ลบ"}, ACTCLS={INSERT:"OK",UPDATE:"WATCH",DELETE:"REORDER"};
+const REASONLABEL={OK:"สำเร็จ",NO_USER:"ไม่มีผู้ใช้นี้",BAD_PASSWORD:"รหัสผิด",INACTIVE:"ถูกปิดใช้งาน"};
+const ROLELABEL={ADMIN:"ผู้ดูแล",BRANCH:"สาขา",WAREHOUSE:"คลัง"};
+const fmtTs = s => { if(!s) return "–"; const d=new Date(s);
+  return d.toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"})+" "+
+         d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit"}); };
+const SRCMAP=[["web:PUT /api/par/","แก้ Min/Max สาขา"],["web:PUT /api/central/par/","แก้ par คลังกลาง"],
+  ["web:POST /api/par","เพิ่ม item ให้สาขา"],["web:DELETE /api/par/","ลบออกจากสาขา"],["web:DELETE /api/item/","ลบทุกสาขา"],
+  ["web:PUT /api/item/","ตั้งสาขาที่เห็น"],["script:set_central_par","สคริปต์ตั้ง par คลัง"],["script:load_par","นำเข้าจาก Excel"]];
+function srcLabel(r){
+  const s=r.source||"";
+  for(const [p,l] of SRCMAP) if(s.startsWith(p)) return l+(s.includes("backfill")?" (ย้อนหลัง)":"");
+  if(s==="db") return "แก้ตรงใน DB"+(r.db_user?" · "+r.db_user:"");
+  return s||"–";
+}
+function chg(o,n,unit,act){
+  if(act==="INSERT") return `<span class="mono">${fmtQ(n,unit)}</span>`;
+  if(act==="DELETE") return `<span class="mono code">${fmtQ(o,unit)}</span>`;
+  const same=(o==null&&n==null)||(o!=null&&n!=null&&Number(o)===Number(n));
+  if(same) return `<span class="mono code">${fmtQ(n,unit)}</span>`;
+  return `<span class="mono code">${fmtQ(o,unit)}</span><span class="arrow">→</span><span class="mono">${fmtQ(n,unit)}</span>`;
+}
+function actCell(r){
+  const lab=v=>v==null?"–":(Number(v)===1?"เปิด":"ปิด");
+  if(r.action==="INSERT") return `<span class="pill ${Number(r.new_active)===1?'on':''}">${lab(r.new_active)}</span>`;
+  if(r.action==="DELETE") return `<span class="pill">${lab(r.old_active)}</span>`;
+  if(Number(r.old_active)===Number(r.new_active)) return `<span class="code">${lab(r.new_active)}</span>`;
+  return `<span class="code">${lab(r.old_active)}</span><span class="arrow">→</span><span class="pill ${Number(r.new_active)===1?'on':''}">${lab(r.new_active)}</span>`;
+}
+function shortUA(ua){
+  if(!ua) return "–";
+  const os=/iPhone|iPad/.test(ua)?"iOS":/Android/.test(ua)?"Android":/Windows/.test(ua)?"Windows":/Mac OS X/.test(ua)?"Mac":/Linux/.test(ua)?"Linux":"";
+  const br=/Edg\//.test(ua)?"Edge":/Chrome\//.test(ua)?"Chrome":/Firefox\//.test(ua)?"Firefox":/Safari\//.test(ua)?"Safari":"";
+  return (os||br)? [br,os].filter(Boolean).join(" · ") : ua.slice(0,30);
+}
+function setLogTab(t){ LTAB=t; LRES=""; document.getElementById("lq").value=""; loadLogs(); }
+function setLogRes(r){ LRES=r; loadLogs(); }
+function debouncedLogs(){ clearTimeout(dql); dql=setTimeout(loadLogs,350); }
+function syncLogChips(){
+  document.querySelectorAll("[data-lt]").forEach(c=>c.classList.toggle("on", c.dataset.lt===LTAB));
+  document.querySelectorAll("[data-lr]").forEach(c=>c.classList.toggle("on", c.dataset.lr===LRES));
+  document.getElementById("lResWrap").style.display = LTAB==="login"?"inline-flex":"none";
+  document.getElementById("lq").placeholder = LTAB==="par"? "ค้นหารหัส/ชื่อ item, สาขา, ผู้แก้…" : "ค้นหาชื่อผู้ใช้ หรือ IP…";
+}
+function kpiCards(cards){
+  document.getElementById("lkpis").innerHTML=cards.map(c=>`<div class="kpi ${c.cls}"><div class="lab">${c.lab}</div>
+     <div class="val mono">${Number(c.v||0).toLocaleString()}</div></div>`).join("");
+}
+
+async function loadLogs(){
+  syncLogChips();
+  const days=document.getElementById("lDays").value, q=document.getElementById("lq").value.trim();
+  const head=document.getElementById("lhead"), tb=document.getElementById("lrows");
+  const ncol = LTAB==="par"? 7 : 6;
+  let url=`/api/logs/${LTAB}?limit=2000&days=${encodeURIComponent(days)}`;
+  if(q) url+="&q="+encodeURIComponent(q);
+  if(LTAB==="login" && LRES) url+="&result="+LRES;
+  head.innerHTML = LTAB==="par"
+    ? `<tr><th>เวลา</th><th>วัตถุดิบ / สาขา</th><th>การกระทำ</th><th class="num">Min</th><th class="num">Max</th><th class="hide-sm">เห็น item</th><th>โดย</th></tr>`
+    : `<tr><th>เวลา</th><th>ผู้ใช้</th><th>ผล</th><th class="hide-sm">สิทธิ์</th><th>IP</th><th class="hide-sm">อุปกรณ์</th></tr>`;
+  tb.innerHTML=`<tr><td colspan="${ncol}" class="loading">กำลังโหลด…</td></tr>`;
+  try{
+    const d=await api(url);
+    LROWS=d.rows; const s=d.summary||{};
+    if(LTAB==="par"){
+      kpiCards([{cls:"brass",lab:"การแก้ทั้งหมด",v:s.n},{cls:"",lab:"item ที่ถูกแก้",v:s.items},
+                {cls:"",lab:"ผู้แก้",v:s.users},{cls:"green",lab:"แก้ผ่านเว็บ",v:s.web}]);
+      tb.innerHTML = !d.rows.length? `<tr><td colspan="${ncol}" class="empty">ไม่มีการแก้ par ในช่วงนี้</td></tr>`
+        : d.rows.map(r=>`<tr class="stbar ${ACTCLS[r.action]||''}">
+          <td class="ts"><span class="code">${esc(fmtTs(r.changed_at))}</span></td>
+          <td><div class="name">${esc(r.item_name||r.item_code)}</div>
+              <div class="code">${esc(r.item_code)} · ${esc(r.shop_code)}${r.shop_name?" "+esc(r.shop_name):""}</div></td>
+          <td><span class="badge b-${ACTCLS[r.action]||'NODATA'}">${esc(ACTLABEL[r.action]||r.action)}</span></td>
+          <td class="num">${chg(r.old_min,r.new_min,r.unit,r.action)}</td>
+          <td class="num">${chg(r.old_max,r.new_max,r.unit,r.action)}</td>
+          <td class="hide-sm">${actCell(r)}</td>
+          <td><div class="name">${esc(r.changed_by||"–")}</div><div class="code">${esc(srcLabel(r))}${r.client_ip?' · <span class="ip">'+esc(r.client_ip)+'</span>':""}</div></td>
+        </tr>`).join("");
+      document.getElementById("lnote").textContent="บันทึกทุกการแก้ Min/Max/เปิด-ปิด ไม่ว่าจากเว็บ สคริปต์ หรือแก้ตรงใน DB";
+    }else{
+      kpiCards([{cls:"green",lab:"เข้าสำเร็จ",v:s.ok},{cls:"red",lab:"ไม่สำเร็จ",v:s.fail},
+                {cls:"",lab:"ผู้ใช้ที่เข้า",v:s.users},{cls:"",lab:"IP",v:s.ips}]);
+      tb.innerHTML = !d.rows.length? `<tr><td colspan="${ncol}" class="empty">ไม่มีการ login ในช่วงนี้</td></tr>`
+        : d.rows.map(r=>{ const ok=Number(r.success)===1;
+          return `<tr class="stbar ${ok?'OK':'REORDER'}">
+          <td class="ts"><span class="code">${esc(fmtTs(r.login_at))}</span></td>
+          <td><div class="name">${esc(r.username)}</div></td>
+          <td><span class="badge b-${ok?'OK':'REORDER'}">${esc(REASONLABEL[r.reason]||r.reason)}</span></td>
+          <td class="hide-sm"><span class="code">${r.role?esc(ROLELABEL[r.role]||r.role)+(r.shop_code?" "+esc(r.shop_code):""):"–"}</span></td>
+          <td><span class="ip mono">${esc(r.client_ip||"–")}</span></td>
+          <td class="hide-sm"><span class="code" title="${esc(r.user_agent)}">${esc(shortUA(r.user_agent))}</span></td>
+        </tr>`; }).join("");
+      document.getElementById("lnote").textContent="บันทึกทุกการ login ทั้งสำเร็จและไม่สำเร็จ (ไม่เก็บรหัสผ่าน)";
+    }
+    const more = Number(s.n||0)>d.count? ` จากทั้งหมด ${Number(s.n).toLocaleString()} (แสดงล่าสุด ${d.count.toLocaleString()})` : "";
+    document.getElementById("lcountTxt").textContent=`${d.count.toLocaleString()} รายการ${more}`;
+  }catch(e){ tb.innerHTML=`<tr><td colspan="${ncol}" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+
+function exportLogCSV(){
+  if(!LROWS.length){ alert("ไม่มีข้อมูลให้ export"); return; }
+  const cols = LTAB==="par"
+    ? [["changed_at","เวลา"],["action","การกระทำ"],["shop_code","สาขา"],["item_code","รหัส"],["item_name","รายการ"],["unit","หน่วย"],
+       ["old_min","Min เดิม"],["new_min","Min ใหม่"],["old_max","Max เดิม"],["new_max","Max ใหม่"],["old_active","เปิดเดิม"],["new_active","เปิดใหม่"],
+       ["changed_by","ผู้แก้"],["source","ที่มา"],["client_ip","IP"],["db_user","DB user"]]
+    : [["login_at","เวลา"],["username","ผู้ใช้"],["success","สำเร็จ"],["reason","เหตุผล"],["role","สิทธิ์"],["shop_code","สาขา"],
+       ["client_ip","IP"],["user_agent","อุปกรณ์"]];
+  const cell=v=>{ let s=String(v??""); if(/^[=+\-@]/.test(s)) s="'"+s;   // กัน formula injection ตอนเปิดใน Excel
+                  return /[",\n]/.test(s)? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csv="﻿"+[cols.map(c=>c[1]).join(","), ...LROWS.map(r=>cols.map(c=>cell(r[c[0]])).join(","))].join("\r\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`log_${LTAB}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 
 document.getElementById("p").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
