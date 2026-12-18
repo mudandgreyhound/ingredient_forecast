@@ -162,6 +162,18 @@ tbody tr:hover{background:var(--panel-2)}
 .up{color:#ff9a9d}.down{color:#7ed492}
 .chk{width:18px;height:18px;accent-color:var(--brass)}
 .mtag{font-size:11px;color:#f0c674;margin-left:6px}
+/* Waste & ตรวจนับ */
+#loss{display:none}
+.flag{display:inline-block;font-size:11px;line-height:1.5;padding:0 6px;border-radius:6px;background:rgba(229,72,77,.16);color:#ff9a9d;margin-left:6px;white-space:nowrap}
+.flag.cnt{background:rgba(142,95,208,.18);color:#c4a6f0}
+.sortsel{margin-left:auto}
+.sec{font-size:14px;font-weight:600;margin:22px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sec .code{font-weight:400}
+.vbar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.vbar i{display:block;height:6px;border-radius:3px;background:var(--c,var(--red));min-width:2px}
+.vbar .mono{min-width:5.5em;text-align:right}
+tr.pick td{background:rgba(180,140,80,.08)}
+.hdays td.out{color:#ff9a9d;font-weight:600}
 @media(max-width:640px){main{padding:14px}.hide-sm{display:none}.kpi .val{font-size:24px}}
 </style>
 </head>
@@ -188,6 +200,7 @@ tbody tr:hover{background:var(--panel-2)}
       <button id="navCentral" onclick="showView('central')">คลังกลาง</button>
       <button id="navLogs" onclick="showView('logs')">Log</button>
       <button id="navSug" onclick="showView('parsug')">Par แนะนำ</button>
+      <button id="navLoss" onclick="showView('loss')">Waste &amp; ตรวจนับ</button>
     </div>
     <select class="shop" id="shopSel" onchange="onShop()"></select>
     <span class="fresh"><span class="pulse" id="pulse"></span><span id="freshTxt">—</span></span>
@@ -209,6 +222,11 @@ tbody tr:hover{background:var(--panel-2)}
       <button class="chip" data-f="BEFORE" id="chipBefore" onclick="setFilter('BEFORE')" style="display:none">หมดก่อนของเข้า</button>
       <label class="toggle"><input type="checkbox" id="onlyOrder" onchange="load()"> เฉพาะที่ต้องสั่ง</label>
       <button class="link" onclick="exportCSV()">⬇ Export ใบสั่ง</button>
+      <select class="shop sortsel" id="dSort" onchange="setSort('dSort')" aria-label="เรียงลำดับ">
+        <option value="status">เรียง: สถานะ</option>
+        <option value="use" class="fcopt">เรียง: ยอดใช้ มาก → น้อย (บาท/วัน)</option>
+        <option value="cover" class="fcopt">เรียง: อยู่ได้ น้อย → มาก</option>
+      </select>
     </div>
     <div class="tablewrap">
       <table>
@@ -220,7 +238,7 @@ tbody tr:hover{background:var(--panel-2)}
         <tbody id="rows"><tr><td colspan="9" class="loading">กำลังโหลด…</td></tr></tbody>
       </table>
     </div>
-    <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00 · ใช้/วัน = เฉลี่ย 28 วัน (ขาย + ใช้ผลิต + waste) · เส้นทองบนแถบ = วันของเข้ารอบถัดไป (ประมาณจากรอบรับจริง) · กดชื่อ item ดูประวัติ</span></div>
+    <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00 · ใช้/วัน = เฉลี่ย 28 วัน (ขาย + ใช้ผลิต + waste ไม่นับ waste ผิดปกติ) · เส้นทองบนแถบ = วันของเข้ารอบถัดไป (ประมาณจากรอบรับจริง) · กดชื่อ item ดูประวัติ</span></div>
   </main>
 
   <!-- CENTRAL: คลังกลาง H0013 -->
@@ -293,6 +311,11 @@ tbody tr:hover{background:var(--panel-2)}
       <button class="link" onclick="loadSug()">คำนวณใหม่</button>
       <label class="toggle" style="flex-direction:row"><input type="checkbox" id="sOnlyChg" checked onchange="renderSug()"> เฉพาะที่เปลี่ยน</label>
       <input class="search" id="sq" placeholder="ค้นหา item…" oninput="renderSug()">
+      <select class="shop sortsel" id="sSort" onchange="setSort('sSort')" aria-label="เรียงลำดับ">
+        <option value="code">เรียง: รหัส item</option>
+        <option value="use">เรียง: ยอดใช้ มาก → น้อย (บาท/วัน)</option>
+        <option value="cover">เรียง: อยู่ได้ น้อย → มาก</option>
+      </select>
     </div>
     <div class="formula"><b>Min</b> = ใช้/วัน × (lead + safety) · <b>Max</b> = ใช้/วัน × (lead + safety + รอบรับ) · ใช้/วัน = เฉลี่ย 28 วัน · รอบรับว่าง = <b>อัตโนมัติ</b> ตามรอบรับจริง 56 วันของแต่ละ item (1–14 วัน, ไม่มีข้อมูลใช้ 6) · ปัดขึ้น (ชั่ง/ตวง ทีละ 0.1)</div>
     <div class="tablewrap">
@@ -310,6 +333,62 @@ tbody tr:hover{background:var(--panel-2)}
       <span class="code" id="sMsg"></span>
     </div>
     <div class="foot"><span id="scountTxt"></span><span>ค่าที่คนตั้งเอง (มีป้าย "ตั้งเอง") จะไม่ถูกติ๊กให้ · ทุกการบันทึกเข้า Log</span></div>
+  </main>
+
+  <!-- ADMIN: Waste & ตรวจนับ (มูลค่า บาท) -->
+  <main id="loss">
+    <div class="kpis" id="xkpis"></div>
+    <div class="controls">
+      <select class="shop" id="xDays" onchange="loadLoss()" aria-label="ช่วงเวลา">
+        <option value="7">7 วัน</option><option value="14">14 วัน</option>
+        <option value="28" selected>28 วัน</option><option value="56">56 วัน</option>
+      </select>
+      <select class="shop" id="xShop" onchange="loadLossItems()" aria-label="สาขา"><option value="">ทุกสาขา</option></select>
+      <input class="search" id="xq" placeholder="ค้นหา item…" oninput="debouncedLoss()">
+      <label class="toggle"><input type="checkbox" id="xOut" onchange="loadLossItems()"> เฉพาะผิดปกติ</label>
+      <select class="shop sortsel" id="xSort" onchange="loadLossItems()" aria-label="เรียงลำดับ">
+        <option value="loss">เรียง: สูญเสียสุทธิ มาก → น้อย</option>
+        <option value="waste">เรียง: waste มาก → น้อย</option>
+        <option value="count">เรียง: ตรวจนับขาด มาก → น้อย</option>
+        <option value="gain">เรียง: ตรวจนับเกิน มาก → น้อย</option>
+        <option value="out">เรียง: ผิดปกติ (บาท) มาก → น้อย</option>
+        <option value="pct">เรียง: % waste ต่อยอดใช้</option>
+      </select>
+      <button class="link" onclick="exportLossCSV()">⬇ CSV</button>
+    </div>
+    <div class="sec">รายสาขา <span class="code">กดแถวเพื่อดูรายการของสาขานั้น</span></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>สาขา</th><th class="num hide-sm">ใช้ (ขาย+ผลิต)</th><th class="num">Waste</th><th class="num hide-sm">% waste</th>
+          <th class="num hide-sm">นับขาด</th><th class="num hide-sm">นับเกิน</th><th class="num">สูญเสียสุทธิ</th><th class="num">ผิดปกติ</th>
+        </tr></thead>
+        <tbody id="xshops"><tr><td colspan="8" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sec" id="xItemsTitle">รายการ</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>วัตถุดิบ</th><th class="num">Waste</th><th class="num">ตรวจนับ (สุทธิ)</th>
+          <th class="num">สูญเสียสุทธิ</th><th class="num hide-sm">% waste</th><th class="num hide-sm">วัน waste / นับ</th>
+        </tr></thead>
+        <tbody id="xrows"><tr><td colspan="6" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="xcountTxt"></span><span id="xnote"></span></div>
+    <div class="sec">รอบตรวจนับ 90 วัน <span class="code" id="xRoundSub"></span></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>วันที่</th><th class="num hide-sm">สาขาที่นับ</th><th class="num hide-sm">รายการ</th>
+          <th class="num">นับขาด</th><th class="num">นับเกิน</th><th class="num">สุทธิ</th><th class="num hide-sm">Waste วันนั้น</th>
+        </tr></thead>
+        <tbody id="xrounds"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="formula" style="margin-top:14px"><b>มูลค่า</b> = จำนวน × ราคาต่อหน่วยสั่ง (par) · <b>สูญเสียสุทธิ</b> = waste + ตรวจนับขาด − ตรวจนับเกิน ·
+      <b>ผิดปกติ</b> = waste หรือตรวจนับต่างในวันเดียว มากกว่ายอดใช้ปกติ 7 วัน (ตรวจนับต้อง ≥ ฿1,000 ด้วย) — waste ผิดปกติไม่นับในใช้/วัน ของพยากรณ์ · ข้อมูลถึงเมื่อวาน (CM POS)</div>
   </main>
 
   <!-- ADMIN: Log (แก้ par / login) -->
@@ -383,7 +462,7 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="code" style="margin-bottom:6px">ใช้เฉลี่ยตามวันในสัปดาห์</div>
     <div class="wkrow" id="hWk"></div>
     <div class="hdays"><table><thead><tr><th>วันที่</th><th class="num">รับ</th><th class="num">ใช้</th><th class="num hide-sm">waste</th><th class="num hide-sm">ตรวจนับ</th><th class="num">คงเหลือ</th></tr></thead><tbody id="hRows"></tbody></table></div>
-    <div class="code" style="margin-top:10px">คงเหลือย้อนคำนวณจาก stock 08:00 − ยอดเคลื่อนไหว CM POS · ใช้ = ขาย + ใช้ผลิต + waste</div>
+    <div class="code" style="margin-top:10px">คงเหลือย้อนคำนวณจาก stock 08:00 − ยอดเคลื่อนไหว CM POS · ใช้ = ขาย + ใช้ผลิต + waste<span id="hOutNote"></span></div>
   </div>
 </div>
 
@@ -392,7 +471,7 @@ const API = "https://forecast.mobile1234.site";
 let TOKEN = localStorage.getItem("if_token") || "";
 let ME = JSON.parse(localStorage.getItem("if_me") || "null");
 let FILTER = "all", VIEW = "dash", HAS_FC = false, HIST = null, SUG = [], SUGSEL = new Set();
-let dq = null, dqi = null, MITEM = null;
+let dq = null, dqi = null, MITEM = null, DROWS = [], LOSSI = [], dqx = null;
 
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
 const CSTLABEL = {AUDIT:"ตรวจสอบ",REORDER:"ต้องสั่ง",WATCH:"ใกล้หมด",NOPAR:"ยังไม่ตั้ง par",OK:"พอ",NODATA:"ไม่มีข้อมูล"};
@@ -452,6 +531,9 @@ async function startApp(){
   const shops = await api("/api/shops");
   sel.innerHTML = shops.map(s=>`<option value="${s.shop_code}">${s.shop_code}${s.shop_name?" · "+s.shop_name:""}</option>`).join("");
   if(ME.role==="BRANCH"){ sel.value=ME.shop_code; sel.disabled=true; }
+  restoreSort();
+  document.getElementById("xShop").innerHTML=`<option value="">ทุกสาขา</option>`+
+    shops.map(s=>`<option value="${esc(s.shop_code)}">${esc(s.shop_code)}${s.shop_name?" · "+esc(s.shop_name):""}</option>`).join("");
   showView("dash");
 }
 
@@ -463,6 +545,8 @@ function showView(v){
   document.getElementById("dead").style.display = v==="dead"?"block":"none";
   document.getElementById("logs").style.display = v==="logs"?"block":"none";
   document.getElementById("parsug").style.display = v==="parsug"?"block":"none";
+  document.getElementById("loss").style.display = v==="loss"?"block":"none";
+  document.getElementById("navLoss").classList.toggle("on", v==="loss");
   document.getElementById("navSug").classList.toggle("on", v==="parsug");
   document.getElementById("navDash").classList.toggle("on", v==="dash");
   document.getElementById("navAdmin").classList.toggle("on", v==="admin");
@@ -471,7 +555,7 @@ function showView(v){
   document.getElementById("shopSel").style.display = (v==="dash"||v==="parsug")?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
   if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead();
-  else if(v==="logs") loadLogs(); else if(v==="parsug") loadSug();
+  else if(v==="logs") loadLogs(); else if(v==="parsug") loadSug(); else if(v==="loss") loadLoss();
 }
 function onShop(){ VIEW==="parsug"? loadSug() : load(); }
 
@@ -504,7 +588,9 @@ async function load(){
     document.getElementById("chipCover").style.display=HAS_FC?"":"none";
     document.getElementById("chipBefore").style.display=HAS_RECV?"":"none";
     renderCoverKPI(HAS_FC && c2 ? c2.count : null, HAS_RECV && cb ? cb.count : null);
-    renderRows(d.rows);
+    document.querySelectorAll("#dSort .fcopt").forEach(o=>{ o.hidden=!HAS_FC; o.disabled=!HAS_FC; });
+    if(!HAS_FC) document.getElementById("dSort").value="status";
+    DROWS=d.rows; renderRows(sortRows(DROWS, document.getElementById("dSort").value, "status"));
     document.getElementById("countTxt").textContent=`แสดง ${d.count.toLocaleString()} รายการ`;
   }catch(e){
     document.getElementById("rows").innerHTML=`<tr><td colspan="9" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`;
@@ -531,6 +617,27 @@ function renderKPI(sum){
   }
 }
 
+// ── เรียงลำดับ (Dashboard / Par แนะนำ) — จำค่าไว้ใน localStorage ──────────
+const useBaht = r => (Number(r.usage_day)||0) * (Number(r.avg_cost)||0);
+let SORTUSE = false;
+function sortRows(rows, how, dflt){
+  SORTUSE = how==="use";
+  if(how==="use") return [...rows].sort((a,b)=> useBaht(b)-useBaht(a) || (Number(b.usage_day)||0)-(Number(a.usage_day)||0));
+  if(how==="cover") return [...rows].sort((a,b)=>{
+    const ca=a.days_cover==null? Infinity : Number(a.days_cover), cb=b.days_cover==null? Infinity : Number(b.days_cover);
+    return ca-cb || useBaht(b)-useBaht(a); });
+  return rows;                                   // ค่าเดิมจาก API (สถานะ / รหัส item)
+}
+function setSort(id){
+  const v=document.getElementById(id).value;
+  try{ localStorage.setItem("if_sort_"+id, v); }catch(e){}
+  if(id==="dSort") renderRows(sortRows(DROWS, v, "status")); else renderSug();
+}
+function restoreSort(){
+  ["dSort","sSort"].forEach(id=>{ const v=localStorage.getItem("if_sort_"+id), el=document.getElementById(id);
+    if(v && [...el.options].some(o=>o.value===v)) el.value=v; });
+}
+
 function renderRows(rows){
   const tb=document.getElementById("rows");
   if(!rows.length){ tb.innerHTML=`<tr><td colspan="9" class="empty">ไม่มีรายการ 🎉</td></tr>`; return; }
@@ -547,7 +654,8 @@ function renderRows(rows){
       : `<span class="mono">${fmtQ(r.max_qty,r.unit)}</span>`;
     const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmtQ(r.suggest_qty,r.unit)}</span>` : `<span class="code">–</span>`;
     const cost = Number(r.order_cost)>0? `<span class="mono">${money(r.order_cost)}</span>` : `<span class="code">–</span>`;
-    const fc = HAS_FC? `<td class="num hide-sm"><span class="mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit) : '<span class="code">–</span>'}</span></td>
+    const useB = useBaht(r);
+    const fc = HAS_FC? `<td class="num hide-sm"><span class="mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit) : '<span class="code">–</span>'}</span>${SORTUSE && useB>0? `<div class="code">${money(useB)}/วัน</div>`:""}</td>
       <td>${coverCell(r)}</td>` : "";
     return `<tr class="stbar ${st}">
       <td class="clk" onclick="openHist('${esc(r.shop_code)}','${esc(r.item_code)}')"><div class="name">${esc(r.item_name||'')}</div><div class="code">${esc(r.item_code)} · ${esc(r.unit||'')}</div></td>
@@ -605,6 +713,15 @@ async function loadHist(){
     [h.days_cover==null?"–":fmt(h.days_cover,1)+" วัน","อยู่ได้"],[h.days_cover==null?"–":(Number(h.days_cover)<1?"วันนี้":dShort(h.stockout_date)),"หมดประมาณ"],
     [h.cycle_days==null?"–":"~"+fmt(h.cycle_days,1)+" วัน","รอบรับของ (56 วัน)"],[h.last_recv? dShort(h.last_recv):"–","รับล่าสุด"],
     [h.next_recv==null?"–":(Number(h.days_to_recv)===0?"วันนี้":"~"+dShort(h.next_recv)),"รับถัดไป (ประมาณ)"]];
+  const admin = ME && ME.role==="ADMIN", cost=Number(h.avg_cost)||0;
+  if(admin && cost>0){                     // มูลค่าในช่วงที่เลือก — ADMIN เท่านั้น
+    const sum=k=>h.days.reduce((a,r)=>a+(Number(r[k])||0),0);
+    const nOut=h.days.filter(r=>r.waste_out||r.count_out).length;
+    st.push([money(sum("waste")*cost),`waste ${h.days.length} วัน (บาท)`],
+            [(sum("count_adj")>0?"+":"")+money(sum("count_adj")*cost).replace("฿-","-฿"),`ตรวจนับสุทธิ ${h.days.length} วัน (บาท)`]);
+    if(nOut) st.push([nOut+" วัน","ผิดปกติ (ไฮไลต์แดง)"]);
+  }
+  document.getElementById("hOutNote").textContent = admin && h.days.some(r=>r.waste_out)? " · waste สีแดง = ผิดปกติ ไม่นับในใช้/วัน" : "";
   document.getElementById("hStats").innerHTML=st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join("");
   const WD=["จ","อ","พ","พฤ","ศ","ส","อา"], wk=h.weekday||[], mx=Math.max(0,...wk.map(w=>Number(w.avg_use)||0))||1;
   document.getElementById("hWk").innerHTML=wk.map(w=>{ const v=Number(w.avg_use)||0;
@@ -612,8 +729,8 @@ async function loadHist(){
   document.getElementById("hRows").innerHTML=[...h.days].reverse().map(r=>`<tr>
     <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtQ2(r.recv,u):'<span class="code">–</span>'}</td>
     <td class="num mono">${r.use? fmtQ2(r.use,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm">${r.waste? fmtQ2(r.waste,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm">${r.count_adj? fmtQ2(r.count_adj,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm ${admin&&r.waste_out?'out':''}"${admin&&r.waste_out&&cost>0?` title="${money(r.waste*cost)}"`:""}>${r.waste? fmtQ2(r.waste,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm ${admin&&r.count_out?'out':''}"${admin&&r.count_adj&&cost>0?` title="${money(r.count_adj*cost).replace("฿-","-฿")}"`:""}>${r.count_adj? fmtQ2(r.count_adj,u):'<span class="code">–</span>'}</td>
     <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtQ2(r.close_qty,u)}</td></tr>`).join("");
   drawHist();
 }
@@ -672,13 +789,14 @@ function arrowQ(a,b,unit){
 }
 function renderSug(){
   const q=document.getElementById("sq").value.trim().toLowerCase(), only=document.getElementById("sOnlyChg").checked;
-  const list=SUG.filter(r=>(!only||r.changed) && (!q || (r.item_code+" "+(r.item_name||"")).toLowerCase().includes(q)));
+  const list=sortRows(SUG.filter(r=>(!only||r.changed) && (!q || (r.item_code+" "+(r.item_name||"")).toLowerCase().includes(q))),
+    document.getElementById("sSort").value, "code");
   const tb=document.getElementById("srows");
   tb.innerHTML = !list.length? `<tr><td colspan="8" class="empty">ไม่มีรายการ</td></tr>` : list.map(r=>`<tr class="stbar ${r.changed?'WATCH':'OK'}">
     <td>${r.changed? `<input type="checkbox" class="chk" data-c="${esc(r.item_code)}" ${SUGSEL.has(r.item_code)?"checked":""} onchange="sugPick(this)" aria-label="เลือก">`:""}</td>
     <td class="clk" onclick="openHist('${esc(document.getElementById("shopSel").value)}','${esc(r.item_code)}')"><div class="name">${esc(r.item_name||r.item_code)}${r.manual?'<span class="mtag">ตั้งเอง</span>':""}</div>
         <div class="code">${esc(r.item_code)} · ${esc(r.unit||"")}${r.manual? " · "+esc(r.updated_by||""):""}</div></td>
-    <td class="num mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit):'<span class="code">–</span>'}</td>
+    <td class="num"><span class="mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit):'<span class="code">–</span>'}</span>${r.waste_out?'<span class="flag" title="มี waste ผิดปกติใน 28 วัน — ไม่นับในใช้/วัน">waste ผิดปกติ</span>':""}${SORTUSE && useBaht(r)>0? `<div class="code">${money(useBaht(r))}/วัน</div>`:""}</td>
     <td class="num mono hide-sm">${r.use_days_28}</td>
     <td class="num hide-sm"><span class="mono">${r.cycle_used!=null? fmt(r.cycle_used,1):"–"}</span>${r.cycle_src==="auto"?'':r.cycle_src==="fallback"?' <span class="code">(ค่ากลาง)</span>':''}</td>
     <td class="num">${arrowQ(r.min_qty,r.new_min,r.unit)}</td><td class="num">${arrowQ(r.max_qty,r.new_max,r.unit)}</td>
@@ -916,6 +1034,85 @@ async function deleteItemAll(){
 /* ---------- admin: log (แก้ par / login) ---------- */
 // ค่าใน log มาจากคนพิมพ์ (เช่นชื่อผู้ใช้ตอน login ผิด, user agent) → escape ทุกช่องก่อนใส่ HTML
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// ── Waste & ตรวจนับ (ADMIN) ───────────────────────────────────────
+const sMoney = n => { const v=Number(n||0); return (v<0?"-":"")+"฿"+Math.abs(v).toLocaleString("th-TH",{maximumFractionDigits:0}); };
+const pct = n => n==null? "–" : fmt(n,1)+"%";
+function debouncedLoss(){ clearTimeout(dqx); dqx=setTimeout(loadLossItems,350); }
+async function loadLoss(){
+  const days=document.getElementById("xDays").value;
+  document.getElementById("xshops").innerHTML=`<tr><td colspan="8" class="loading">กำลังโหลด… (ครั้งแรกของวันใช้เวลา ~2 วินาที)</td></tr>`;
+  loadLossItems(); loadLossRounds();
+  try{
+    const d=await api(`/api/loss/summary?days=${days}`), t=d.total;
+    document.getElementById("xkpis").innerHTML=[
+      ["brass",`ใช้ (ขาย+ผลิต) ${days} วัน`,money(t.use_value)],
+      ["red","Waste",money(t.waste_value),`${pct(t.waste_pct)} ของยอดใช้`],
+      ["purple","ตรวจนับขาด",money(t.cnt_loss_value),`นับเกิน ${money(t.cnt_gain_value)}`],
+      [t.loss_value>0?"red":"green","สูญเสียสุทธิ",sMoney(t.loss_value),`${pct(t.loss_pct)} ของยอดใช้`],
+      ["amber","ผิดปกติ",Number(t.n_out).toLocaleString()+" รายการ",`waste ผิดปกติ ${money(t.waste_out_value)}`]]
+      .map(([c,l,v,sub])=>`<div class="kpi ${c}"><div class="lab">${l}</div><div class="val money mono">${v}</div>${sub?`<div class="code">${sub}</div>`:""}</div>`).join("");
+    const mx=Math.max(1,...d.shops.map(s=>Math.abs(s.loss_value)));
+    const cur=document.getElementById("xShop").value;
+    document.getElementById("xshops").innerHTML = !d.shops.length? `<tr><td colspan="8" class="empty">ไม่มีข้อมูล</td></tr>` : d.shops.map(s=>`<tr class="clk ${s.shop_code===cur?'pick':''}" onclick="pickLossShop('${esc(s.shop_code)}')">
+      <td><div class="name">${esc(s.shop_code)} ${esc(s.shop_name||"")}</div></td>
+      <td class="num mono hide-sm">${money(s.use_value)}</td><td class="num mono">${money(s.waste_value)}</td>
+      <td class="num mono hide-sm">${pct(s.waste_pct)}</td>
+      <td class="num mono hide-sm">${money(s.cnt_loss_value)}</td><td class="num mono hide-sm">${money(s.cnt_gain_value)}</td>
+      <td class="num"><div class="vbar"><i style="width:${Math.abs(s.loss_value)/mx*80}px;--c:${s.loss_value>0?'var(--red)':'var(--green)'}"></i><span class="mono">${sMoney(s.loss_value)}</span></div></td>
+      <td class="num mono">${s.n_out? s.n_out : '<span class="code">–</span>'}</td></tr>`).join("");
+  }catch(e){ document.getElementById("xshops").innerHTML=`<tr><td colspan="8" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+function pickLossShop(code){
+  const sel=document.getElementById("xShop"); sel.value = sel.value===code? "" : code;
+  document.querySelectorAll("#xshops tr").forEach(tr=>tr.classList.toggle("pick", !!sel.value && tr.getAttribute("onclick").includes(`'${sel.value}'`)));
+  loadLossItems(); loadLossRounds();
+  document.getElementById("xItemsTitle").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function loadLossItems(){
+  const days=document.getElementById("xDays").value, shop=document.getElementById("xShop").value;
+  const q=document.getElementById("xq").value.trim(), only=document.getElementById("xOut").checked, sort=document.getElementById("xSort").value;
+  const tb=document.getElementById("xrows"); tb.innerHTML=`<tr><td colspan="6" class="loading">กำลังโหลด…</td></tr>`;
+  document.getElementById("xItemsTitle").innerHTML = `รายการ <span class="code">${shop? esc(shop)+" · กดชื่อดูประวัติรายวัน" : "ทุกสาขา · กดชื่อดูประวัติรายวัน"}</span>`;
+  try{
+    const d=await api(`/api/loss/items?days=${days}&sort=${sort}&limit=500${shop?"&shop="+encodeURIComponent(shop):""}${only?"&only_out=true":""}${q?"&q="+encodeURIComponent(q):""}`);
+    LOSSI=d.rows;
+    const qty=(v,u)=> Number(v)? `${fmtQ2(v,u)} <span class="code">${esc(u||"")}</span>` : '<span class="code">–</span>';
+    tb.innerHTML = !d.rows.length? `<tr><td colspan="6" class="empty">ไม่มีรายการ</td></tr>` : d.rows.map(r=>`<tr>
+      <td class="clk" onclick="openHist('${esc(r.shop_code)}','${esc(r.item_code)}')"><div class="name">${esc(r.item_name||r.item_code)}${r.flags.includes("waste_out")?`<span class="flag" title="waste ผิดปกติ ${r.waste_out_days} วัน: ${fmtQ2(r.waste_out_qty,r.unit)} ${esc(r.unit||"")} — ไม่นับในพยากรณ์">waste ผิดปกติ</span>`:""}${r.flags.includes("count_out")?`<span class="flag cnt" title="ตรวจนับต่างผิดปกติ ${r.cnt_out_days} วัน: ${fmtQ2(r.cnt_out_qty,r.unit)} ${esc(r.unit||"")}">นับต่างผิดปกติ</span>`:""}</div>
+          <div class="code">${shop?"":esc(r.shop_code)+" · "}${esc(r.item_code)}${r.has_cost?"":" · ไม่มีราคา"}</div></td>
+      <td class="num"><div class="mono">${money(r.waste_value)}</div><div class="code mono">${qty(r.waste_qty,r.unit)}</div></td>
+      <td class="num"><div class="mono ${r.cnt_net_value<0?'neg':''}">${r.cnt_days? sMoney(r.cnt_net_value) : '<span class="code">–</span>'}</div><div class="code mono">${r.cnt_days? qty(r.cnt_net_qty,r.unit) : ""}</div></td>
+      <td class="num mono ${r.loss_value>0?'up':r.loss_value<0?'down':''}">${sMoney(r.loss_value)}</td>
+      <td class="num mono hide-sm">${pct(r.waste_pct)}</td>
+      <td class="num mono hide-sm">${r.waste_days} / ${r.cnt_days}</td></tr>`).join("");
+    document.getElementById("xcountTxt").textContent=`แสดง ${d.rows.length.toLocaleString()} จาก ${d.count.toLocaleString()} รายการ`;
+    document.getElementById("xnote").textContent=`สุทธิ = waste + นับขาด − นับเกิน · ผิดปกติ > ${d.outlier_x} เท่าของยอดใช้ปกติ/วัน ในวันเดียว`;
+  }catch(e){ LOSSI=[]; tb.innerHTML=`<tr><td colspan="6" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+async function loadLossRounds(){
+  const shop=document.getElementById("xShop").value, tb=document.getElementById("xrounds");
+  tb.innerHTML=`<tr><td colspan="7" class="loading">กำลังโหลด…</td></tr>`;
+  try{
+    const d=await api(`/api/loss/daily?days=90${shop?"&shop="+encodeURIComponent(shop):""}`);
+    const big = shop? 1 : 3;                     // ทุกสาขา: แสดงเฉพาะวันที่นับพร้อมกันหลายสาขา (รอบนับ)
+    const rs=d.rows.filter(r=>r.cnt_items>0 && (r.cnt_shops>=big || r.cnt_items>=20)).reverse();
+    document.getElementById("xRoundSub").textContent = (shop || "ทุกสาขา") + " · ปกตินับทุกวันที่ 10 / 20 / สิ้นเดือน · นับเกินก้อนใหญ่ มักเป็นการแก้ยอดที่ผิดมาก่อน";
+    tb.innerHTML = !rs.length? `<tr><td colspan="7" class="empty">ไม่มีการตรวจนับ</td></tr>` : rs.map(r=>{ const net=r.cnt_gain_value-r.cnt_loss_value;
+      return `<tr><td>${esc(dShort(r.date))}</td><td class="num mono hide-sm">${r.cnt_shops}</td><td class="num mono hide-sm">${r.cnt_items.toLocaleString()}</td>
+      <td class="num mono">${money(r.cnt_loss_value)}</td><td class="num mono">${money(r.cnt_gain_value)}</td>
+      <td class="num mono ${net<0?'up':'down'}">${sMoney(net)}</td><td class="num mono hide-sm">${money(r.waste_value)}</td></tr>`; }).join("");
+  }catch(e){ tb.innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+function exportLossCSV(){
+  if(!LOSSI.length) return;
+  const cols=["shop_code","item_code","item_name","unit","cost","use_qty","waste_qty","waste_value","waste_out_qty","waste_out_value",
+              "cnt_loss_qty","cnt_loss_value","cnt_gain_qty","cnt_gain_value","cnt_net_value","loss_value","waste_pct","waste_days","cnt_days","flags"];
+  const q=v=>{ const s=Array.isArray(v)? v.join(" ") : String(v??""); return /[",\n]/.test(s)? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csv="\ufeff"+[cols.join(","),...LOSSI.map(r=>cols.map(c=>q(r[c])).join(","))].join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`waste_count_${document.getElementById("xShop").value||"all"}_${document.getElementById("xDays").value}d.csv`; a.click();
+}
+
 let LTAB="par", LRES="", dql=null, LROWS=[];
 const ACTLABEL={INSERT:"เพิ่ม",UPDATE:"แก้",DELETE:"ลบ"}, ACTCLS={INSERT:"OK",UPDATE:"WATCH",DELETE:"REORDER"};
 const REASONLABEL={OK:"สำเร็จ",NO_USER:"ไม่มีผู้ใช้นี้",BAD_PASSWORD:"รหัสผิด",INACTIVE:"ถูกปิดใช้งาน"};
