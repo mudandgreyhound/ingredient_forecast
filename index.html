@@ -107,6 +107,10 @@ tbody tr:hover{background:var(--panel-2)}
 #admin{display:none}
 #central{display:none}
 #dead{display:none}
+#cord,#cxfer{display:none}
+.vhead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:22px 0 8px}
+.vhead .name{font-size:14px;font-weight:600}
+.dup{color:#ffcf70;font-weight:600}
 #cpo{display:none}
 #csug{display:none}
 .dest{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 4.2em;gap:5px 10px;align-items:center;font-size:13px;margin-bottom:14px}
@@ -262,6 +266,8 @@ tr.pick td{background:rgba(180,140,80,.08)}
       <button class="chip" data-cf="LATE" onclick="setCFilter('LATE')">หมดก่อนของมา</button>
       <label class="toggle"><input type="checkbox" id="onlyDemand" onchange="loadCentral()"> เฉพาะที่มี demand</label>
       <button class="link" onclick="exportCentral()">⬇ ใบสั่งซัพพลายเออร์</button>
+      <button class="link" onclick="showView('cord')">🧾 ใบสั่งแยกผู้ขาย</button>
+      <button class="link" onclick="showView('cxfer')">🚚 โอนออก vs สาขารับ</button>
       <button class="link" onclick="showDead()">💀 Dead Stock</button>
       <button class="link" onclick="showPO('stale')">📦 PO ค้าง</button>
       <button class="link" onclick="showView('csug')">📐 Par แนะนำคลัง</button>
@@ -354,17 +360,72 @@ tr.pick td{background:rgba(180,140,80,.08)}
     <div class="controls">
       <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
       <input class="search" id="dq" placeholder="ค้นหา item…" oninput="debouncedDead()">
+      <select id="deadSort" class="shop" onchange="loadDead()" aria-label="เรียงตาม">
+        <option value="idle">เรียง: ไม่ขยับนานสุด</option>
+        <option value="value">เรียง: มูลค่าสูงสุด</option>
+      </select>
       <button class="link" onclick="exportDead()">⬇ Export Dead Stock</button>
     </div>
+    <div class="kpis" id="dkpis"></div>
     <div class="tablewrap">
       <table>
         <thead><tr>
           <th>วัตถุดิบ</th><th class="num">คงเหลือ</th><th>เบิกล่าสุด</th><th class="num">ไม่ขยับ (วัน)</th>
+          <th class="num hide-sm">ต้นทุน/หน่วย</th><th class="num">มูลค่า</th>
         </tr></thead>
-        <tbody id="drows"><tr><td colspan="4" class="loading">กำลังโหลด…</td></tr></tbody>
+        <tbody id="drows"><tr><td colspan="6" class="loading">กำลังโหลด…</td></tr></tbody>
       </table>
     </div>
-    <div class="foot"><span id="dcountTxt"></span><span>มีของแต่ไม่เบิกออกเกิน 90 วัน · "ไม่เคยเบิก" = ไม่เคยจ่ายออกเลย</span></div>
+    <div class="foot"><span id="dcountTxt"></span><span>มีของแต่ไม่เบิกออกเกิน 90 วัน · "ไม่เคยเบิก" = ไม่เคยจ่ายออกเลย · มูลค่า = ต้นทุนเฉลี่ยใน AX (ไม่มี → ราคา PO ล่าสุด)</span></div>
+  </main>
+
+  <!-- CENTRAL: ใบสั่งซื้อแยกผู้ขาย (ผู้ขาย/ราคา = PO ล่าสุดใน AX) -->
+  <main id="cord">
+    <div class="kpis" id="okpis"></div>
+    <div class="controls">
+      <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
+      <button class="chip" data-os="REORDER,WATCH" onclick="setOrdSt('REORDER,WATCH')">ต้องสั่ง + ใกล้หมด</button>
+      <button class="chip" data-os="REORDER" onclick="setOrdSt('REORDER')">ต้องสั่ง</button>
+      <button class="chip" data-os="REORDER,WATCH,AUDIT" onclick="setOrdSt('REORDER,WATCH,AUDIT')">+ ตรวจสอบ (stock ติดลบ)</button>
+      <input class="search" id="oq" placeholder="ค้นหา item / ผู้ขาย…" oninput="renderOrd()">
+      <button class="link" onclick="exportOrd()">⬇ Excel (1 แผ่นต่อผู้ขาย)</button>
+    </div>
+    <div id="ordBody"><div class="loading">กำลังโหลด…</div></div>
+    <div class="foot"><span id="ocountTxt"></span><span>ต้องสั่ง = เหมือนหน้าคลังกลาง (หัก PO ที่กำลังเข้าแล้ว) · ผู้ขาย/หน่วยซื้อ/ราคา = PO ล่าสุดใน AX 365 วัน · ปัดขึ้นเป็นหน่วยซื้อเต็ม · "หลายเจ้า" = 180 วันซื้อจากผู้ขายมากกว่า 1 ราย</span></div>
+  </main>
+
+  <!-- CENTRAL: ใบโอนคลัง → สาขา: AX ส่ง vs CM POS รับ -->
+  <main id="cxfer">
+    <div class="kpis" id="tfkpis"></div>
+    <div class="controls">
+      <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
+      <select id="tfDays" class="shop" onchange="loadXfer()" aria-label="ช่วง">
+        <option value="7">7 วัน</option><option value="14">14 วัน</option><option value="28" selected>28 วัน</option><option value="60">60 วัน</option><option value="90">90 วัน</option>
+      </select>
+      <button class="chip" data-xs="SHORT,MISSING,OVER" onclick="setXSt('SHORT,MISSING,OVER')">ไม่ตรงทั้งหมด</button>
+      <button class="chip" data-xs="SHORT" onclick="setXSt('SHORT')">รับไม่ครบ</button>
+      <button class="chip" data-xs="MISSING" onclick="setXSt('MISSING')">ยังไม่รับ</button>
+      <button class="chip" data-xs="PENDING" onclick="setXSt('PENDING')">รอรับ (≤ 3 วัน)</button>
+      <button class="chip" data-xs="DUP" onclick="setXSt('DUP')">ตัดซ้ำ</button>
+      <input class="search" id="tfq" placeholder="ค้นหา item / เลขใบ TO…" oninput="debouncedXfer()">
+      <button class="link" onclick="exportXfer()">⬇ Excel</button>
+    </div>
+    <div class="formula" id="tfNote"></div>
+    <div class="sec">แยกตามสาขา <span class="code" id="tfShopTxt"></span></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>สาขา</th><th class="num">ใบโอน</th><th class="num">รับไม่ครบ</th><th class="num">ยังไม่รับ</th><th class="num hide-sm">รอรับ</th><th class="num hide-sm">ตัดซ้ำ</th><th class="num hide-sm">รับช้า (วัน เฉลี่ย)</th></tr></thead>
+        <tbody id="tfshops"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sec">รายการ <span class="code" id="tfLineTxt"></span></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ใบ TO / สาขา</th><th>วัตถุดิบ</th><th class="num">ส่ง (AX)</th><th class="num">รับ (CM POS)</th><th class="num">ต่าง</th><th class="num">ต่าง (บาท)</th><th>สถานะ</th></tr></thead>
+        <tbody id="tfrows"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="tfcountTxt"></span><span>ส่ง = ใบโอน TO-H0013 ที่ลง AX (คลังตัด stock แล้ว) · รับ = สาขารับเข้า (ITRN) ใน CM POS อ้างเลขใบ TO เดียวกัน · อัปเดตวันละครั้ง 08:00 <span id="tfSync"></span></span></div>
   </main>
 
   <!-- ADMIN: จัดการ item -->
@@ -657,6 +718,8 @@ function showView(v){
   document.getElementById("dead").style.display = v==="dead"?"block":"none";
   document.getElementById("cpo").style.display = v==="cpo"?"block":"none";
   document.getElementById("csug").style.display = v==="csug"?"block":"none";
+  document.getElementById("cord").style.display = v==="cord"?"block":"none";
+  document.getElementById("cxfer").style.display = v==="cxfer"?"block":"none";
   document.getElementById("logs").style.display = v==="logs"?"block":"none";
   document.getElementById("parsug").style.display = v==="parsug"?"block":"none";
   document.getElementById("loss").style.display = v==="loss"?"block":"none";
@@ -669,6 +732,7 @@ function showView(v){
   document.getElementById("shopSel").style.display = (v==="dash"||v==="parsug")?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
   if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead(); else if(v==="cpo") loadPO(); else if(v==="csug"){ loadCSug(); loadCLead(); }
+  else if(v==="cord") loadOrd(); else if(v==="cxfer") loadXfer();
   else if(v==="logs") loadLogs(); else if(v==="parsug") loadSug(); else if(v==="loss") loadLoss();
 }
 function onShop(){ VIEW==="parsug"? loadSug() : load(); }
@@ -1000,6 +1064,13 @@ function renderCKPI(sum){
   const ps=sum.po_stale;
   if(ps && ps.n) html+=`<div class="kpi amber clk" onclick="showPO('stale')"><div class="lab">PO ค้าง (เลยกำหนด &gt; 14 วัน)</div>
      <div class="val mono">${Number(ps.docs).toLocaleString()} ใบ</div><div class="code">${Number(ps.n).toLocaleString()} บรรทัด · ${money(ps.v)}</div></div>`;
+  const va=sum.value, de=sum.dead, xf=sum.xfer28;
+  if(va && va.stock_value!=null) html+=`<div class="kpi brass clk" onclick="showView('cord')"><div class="lab">มูลค่าคงคลัง</div>
+     <div class="val mono">${money(va.stock_value)}</div><div class="code">ต้องสั่ง + ใกล้หมด ~${money(va.suggest_value)}</div></div>`;
+  if(de && de.n) html+=`<div class="kpi purple clk" onclick="showDead()"><div class="lab">Dead stock (&gt; 90 วัน)</div>
+     <div class="val mono">${money(de.v)}</div><div class="code">${Number(de.n).toLocaleString()} รายการ</div></div>`;
+  if(xf && (Number(xf.n_short)||Number(xf.n_missing))) html+=`<div class="kpi red clk" onclick="showView('cxfer')"><div class="lab">โอนแล้วสาขารับไม่ตรง (28 วัน)</div>
+     <div class="val mono">${money(Number(xf.short_value||0)+Number(xf.missing_value||0))}</div><div class="code">ไม่ครบ ${Number(xf.n_short||0).toLocaleString()} · ยังไม่รับ ${Number(xf.missing_docs||0).toLocaleString()} ใบ</div></div>`;
   document.getElementById("ckpis").innerHTML=html;
   const sy=sum.po_sync; document.getElementById("cPoSync").textContent = sy? `· PO ณ ${dTime(sy.refreshed_at)} (AX → ghc_ax ${dTime(sy.ax_loaded_at)})` : "· ยังไม่มีข้อมูล PO";
 }
@@ -1011,7 +1082,8 @@ function renderCRows(rows){
   tb.innerHTML=rows.map(r=>{
     const st=r.status;
     const sc = r.stock_central==null? '<span class="code">–</span>'
-       : `<span class="mono ${Number(r.stock_central)<0?'neg':''}">${fmtQ(r.stock_central,r.unit)}</span>`;
+       : `<span class="mono ${Number(r.stock_central)<0?'neg':''}">${fmtQ(r.stock_central,r.unit)}</span>`
+         + (Number(r.stock_value)>0? `<div class="code">${money(r.stock_value)}</div>` : "");
     const net = r.net_qty==null? '<span class="code">–</span>'
        : `<span class="mono ${Number(r.net_qty)<0?'neg':''}">${fmtQ(r.net_qty,r.unit)}</span>`;
     const minCell = canEdit
@@ -1250,26 +1322,35 @@ async function loadDead(){
   const q=document.getElementById("dq").value.trim();
   const tb=document.getElementById("drows");
   try{
-    const d=await api("/api/central/dead?limit=3000"+(q?"&q="+encodeURIComponent(q):""));
-    if(!d.rows.length){ tb.innerHTML=`<tr><td colspan="4" class="empty">ไม่มี dead stock 🎉</td></tr>`; }
+    const sort=document.getElementById("deadSort").value;
+    const d=await api(`/api/central/dead?limit=3000&sort=${sort}`+(q?"&q="+encodeURIComponent(q):""));
+    const nev=d.rows.filter(r=>r.days_idle==null), y1=d.rows.filter(r=>Number(r.days_idle)>365);
+    const sv=a=>a.reduce((t,r)=>t+Number(r.stock_value||0),0);
+    document.getElementById("dkpis").innerHTML=[["purple","มูลค่า dead stock",money(d.value),`${d.count.toLocaleString()} รายการ`],
+      ["red","ไม่เคยเบิกเลย",money(sv(nev)),`${nev.length.toLocaleString()} รายการ`],
+      ["amber","ไม่ขยับเกิน 1 ปี",money(sv(y1)),`${y1.length.toLocaleString()} รายการ`]]
+      .map(([c,l,v,s])=>`<div class="kpi ${c}"><div class="lab">${l}</div><div class="val mono">${v}</div><div class="code">${s}</div></div>`).join("");
+    if(!d.rows.length){ tb.innerHTML=`<tr><td colspan="6" class="empty">ไม่มี dead stock 🎉</td></tr>`; }
     else tb.innerHTML=d.rows.map(r=>{
       const idle = r.days_idle==null
         ? `<span class="badge b-AUDIT">ไม่เคยเบิก</span>`
         : `<span class="mono">${Number(r.days_idle).toLocaleString()}</span>`;
       const li = r.last_issue? new Date(r.last_issue).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"}) : "–";
       return `<tr class="stbar AUDIT">
-        <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
+        <td class="clk" onclick="openPOItem('${esc(r.item_code)}')"><div class="name">${esc(r.item_name||'')}</div><div class="code">${esc(r.item_code)} · ${esc(r.unit||'')}</div></td>
         <td class="num"><span class="mono">${fmtQ(r.stock_qty,r.unit)}</span></td>
         <td><span class="code">${li}</span></td>
-        <td class="num">${idle}</td></tr>`;
+        <td class="num">${idle}</td>
+        <td class="num hide-sm"><span class="mono">${r.unit_cost==null?'–':fmt(r.unit_cost,2)}</span></td>
+        <td class="num"><span class="mono">${r.stock_value==null?'<span class="code">–</span>':money(r.stock_value)}</span></td></tr>`;
     }).join("");
-    document.getElementById("dcountTxt").textContent=`${d.count.toLocaleString()} รายการ dead stock`;
-  }catch(e){ tb.innerHTML=`<tr><td colspan="4" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`; }
+    document.getElementById("dcountTxt").textContent=`${d.count.toLocaleString()} รายการ dead stock · มูลค่า ${money(d.value)}`;
+  }catch(e){ tb.innerHTML=`<tr><td colspan="6" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
 }
 
 async function exportDead(){
   const q=document.getElementById("dq").value.trim();
-  let url=API+"/api/central/dead/export?1=1";
+  let url=API+"/api/central/dead/export?sort="+document.getElementById("deadSort").value;
   if(q) url+="&q="+encodeURIComponent(q);
   try{
     const r=await fetch(url,{headers:{"Authorization":"Bearer "+TOKEN}});
@@ -1280,6 +1361,124 @@ async function exportDead(){
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   }catch(e){ alert(e.message); }
 }
+
+/* ---------- central: ใบสั่งซื้อแยกผู้ขาย ---------- */
+let ORDST="REORDER,WATCH", ORD=null;
+async function downloadXlsx(url, name){
+  try{
+    const r=await fetch(API+url,{headers:{"Authorization":"Bearer "+TOKEN}});
+    if(!r.ok) throw new Error("export ไม่สำเร็จ ("+r.status+")");
+    const blob=await r.blob();
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=`${name}_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ alert(e.message); }
+}
+function setOrdSt(s){ ORDST=s; loadOrd(); }
+async function loadOrd(){
+  document.querySelectorAll("[data-os]").forEach(c=>c.classList.toggle("on", c.dataset.os===ORDST));
+  const box=document.getElementById("ordBody");
+  box.innerHTML=`<div class="loading">กำลังโหลด…</div>`;
+  const st=ORDST;
+  try{ const d=await api("/api/central/order?status="+encodeURIComponent(st)); if(st!==ORDST) return; ORD=d; renderOrd(); }
+  catch(e){ ORD=null; box.innerHTML=`<div class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</div>`; }
+}
+function renderOrd(){
+  if(!ORD) return;
+  const q=document.getElementById("oq").value.trim().toLowerCase();
+  const hit=(g,r)=>!q || (g.vendor_name||"").toLowerCase().includes(q) || r.item_code.toLowerCase().includes(q) || (r.item_name||"").toLowerCase().includes(q);
+  const groups=ORD.vendors.map(g=>({...g, items:g.items.filter(r=>hit(g,r))})).filter(g=>g.items.length);
+  const nv=ORD.vendors.filter(g=>g.vendor_id).length;
+  document.getElementById("okpis").innerHTML=[["red","รายการที่ต้องสั่ง",ORD.count.toLocaleString(),""],["brass","มูลค่าโดยประมาณ",money(ORD.value),""],
+    ["","ผู้ขาย",nv.toLocaleString(),ORD.vendors.length>nv?"+ ครัวกลาง / ไม่มีประวัติ PO":""]]
+    .map(([c,l,v,s])=>`<div class="kpi ${c}"><div class="lab">${l}</div><div class="val mono">${v}</div>${s?`<div class="code">${s}</div>`:""}</div>`).join("");
+  const box=document.getElementById("ordBody");
+  if(!groups.length){ box.innerHTML=`<div class="empty">ไม่มีรายการที่ต้องสั่ง 🎉</div>`; document.getElementById("ocountTxt").textContent=""; return; }
+  box.innerHTML=groups.map(g=>`<div class="vhead"><span class="name">${esc(g.vendor_name||"–")}</span>
+      <span class="code">${esc(g.vendor_id||"")}${g.lead_days!=null?` · lead จริง ~${fmt(g.lead_days,1)} วัน`:""}</span>
+      <span class="mono">${g.items.length.toLocaleString()} รายการ · ${money(g.items.reduce((t,r)=>t+Number(r.order_value||0),0))}</span></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>วัตถุดิบ</th><th class="num hide-sm">stock คลัง</th><th class="num">ต้องสั่ง</th><th class="num">สั่ง (หน่วยซื้อ)</th><th class="num hide-sm">ราคา/หน่วยซื้อ</th><th class="num">มูลค่า</th><th>สถานะ</th></tr></thead>
+      <tbody>${g.items.map(r=>`<tr class="stbar ${r.status}">
+        <td class="clk" onclick="openPOItem('${esc(r.item_code)}')"><div class="name">${esc(r.item_name||"")}</div><div class="code">${esc(r.item_code)}${Number(r.n_vendor_180)>1?` · <span class="dup">หลายเจ้า</span>`:""}</div></td>
+        <td class="num hide-sm mono ${Number(r.stock_central)<0?'neg':''}">${fmtQ2(r.stock_central,r.unit)}</td>
+        <td class="num mono">${fmtQ2(r.suggest_qty,r.unit)} <span class="code">${esc(r.unit||"")}</span></td>
+        <td class="num mono">${r.order_purch_qty==null?'<span class="code">–</span>':`<b>${fmt(r.order_purch_qty,2)}</b> <span class="code">${esc(r.purch_unit||"")}</span>`}
+          ${r.purch_ratio&&Number(r.purch_ratio)!==1?`<div class="code">1 ${esc(r.purch_unit||"")} = ${fmt(r.purch_ratio,3)} ${esc(r.unit||"")}</div>`:""}</td>
+        <td class="num hide-sm mono">${r.purch_price==null?'<span class="code">–</span>':fmt(r.purch_price,2)}</td>
+        <td class="num mono">${r.order_value==null?'<span class="code">–</span>':money(r.order_value)}</td>
+        <td><span class="badge b-${r.status}">${CSTLABEL[r.status]||r.status}</span></td></tr>`).join("")}</tbody>
+    </table></div>`).join("");
+  document.getElementById("ocountTxt").textContent=`แสดง ${groups.reduce((t,g)=>t+g.items.length,0).toLocaleString()} รายการ · ${groups.length} กลุ่ม`;
+}
+function exportOrd(){ downloadXlsx("/api/central/order/export?status="+encodeURIComponent(ORDST), "central_order_by_vendor"); }
+
+/* ---------- central: ใบโอนคลัง → สาขา (AX ส่ง vs CM POS รับ) ---------- */
+let XST="SHORT,MISSING,OVER", XSHOP="", xqd=null, XSEQ=0;
+const XSTL={SHORT:["รับไม่ครบ","REORDER"],MISSING:["ยังไม่รับ","WATCH"],OVER:["รับเกิน","ORDERED"],PENDING:["รอรับ","NOPAR"],MATCH:["ตรง","OK"]};
+function setXSt(s){ XST=s; loadXfer(); }
+function setXShop(s){ XSHOP = XSHOP===s? "" : s; loadXfer(); }
+function debouncedXfer(){ clearTimeout(xqd); xqd=setTimeout(loadXfer,350); }
+function xferQS(){
+  const days=document.getElementById("tfDays").value, q=document.getElementById("tfq").value.trim();
+  const st = XST==="DUP"? "status=SHORT,MISSING,OVER,PENDING,MATCH&dup=true" : "status="+XST;
+  return `days=${days}&${st}${XSHOP?"&shop="+encodeURIComponent(XSHOP):""}${q?"&q="+encodeURIComponent(q):""}`;
+}
+async function loadXfer(){
+  document.querySelectorAll("[data-xs]").forEach(c=>c.classList.toggle("on", c.dataset.xs===XST));
+  const days=document.getElementById("tfDays").value, tb=document.getElementById("tfrows");
+  tb.innerHTML=`<tr><td colspan="7" class="loading">กำลังโหลด…</td></tr>`;
+  try{
+    const seq=++XSEQ;
+    const [s,d]=await Promise.all([api("/api/central/xfer/summary?days="+days), api("/api/central/xfer?limit=5000&"+xferQS())]);
+    if(seq!==XSEQ) return;                         // กดเปลี่ยนตัวกรองระหว่างรอ → ทิ้งผลเก่า
+    const k=Object.fromEntries((s.kpi||[]).map(x=>[x.status,x]));
+    const n=st=>Number(k[st]?.n||0), sumk=f=>(s.kpi||[]).reduce((t,x)=>t+Number(x[f]||0),0);
+    const allN=(s.kpi||[]).reduce((t,x)=>t+Number(x.n),0);
+    document.getElementById("tfkpis").innerHTML=[
+      ["green","ตรง",n("MATCH").toLocaleString(),allN?`${fmt(n("MATCH")/allN*100,1)}% ของ ${allN.toLocaleString()} บรรทัด`:"","MATCH"],
+      ["red","รับไม่ครบ",money(-Number(k.SHORT?.diff_value||0)),`${n("SHORT").toLocaleString()} บรรทัด · ${Number(k.SHORT?.docs||0)} ใบ`,"SHORT"],
+      ["amber","ยังไม่รับ (> 3 วัน)",money(k.MISSING?.sent_value),`${n("MISSING").toLocaleString()} บรรทัด · ${Number(k.MISSING?.docs||0)} ใบ`,"MISSING"],
+      ["","รอรับ (≤ 3 วัน)",money(k.PENDING?.sent_value),`${n("PENDING").toLocaleString()} บรรทัด`,"PENDING"],
+      ["purple","AX ลงซ้ำ (journal)",money(sumk("dup_ax_value")),`${sumk("n_dup_ax").toLocaleString()} บรรทัด · คลังตัดเกินใน AX`,"DUP"],
+      ["purple","item ซ้ำในใบ CM POS",money(sumk("dup_cm_value")),`${sumk("n_dup_cm").toLocaleString()} บรรทัด`,"DUP"]]
+      .filter(x=>x[0]!=="purple" || !/^0 /.test(x[3]))
+      .map(([c,l,v,sub,f])=>`<div class="kpi ${c} clk" onclick="setXSt('${f}')"><div class="lab">${l}</div><div class="val mono">${v}</div><div class="code">${sub}</div></div>`).join("");
+    const sAx=Number(k.SHORT?.n_dup_ax||0), sCm=Number(k.SHORT?.n_dup_cm||0), js=s.dup_journals||[];
+    let note="ส่ง (AX) เทียบรับ (CM POS) ด้วย สาขา + เลขใบ TO + item";
+    if(sAx) note=`<b>รับไม่ครบ ${n("SHORT").toLocaleString()} บรรทัด — ${sAx.toLocaleString()} บรรทัดมาจาก AX ลงใบเดียวกันซ้ำ 2 journal</b>
+      (${js.map(j=>`${esc(dDate(j.sent_date))}: ${esc(j.journals)} · ${j.docs} ใบ · ${money(j.value)}`).join(" / ")}) → AX ตัด stock คลังเกิน (CM POS ถูก) · ให้ทีม AX กลับรายการ journal ที่ซ้ำ
+      · เบิก/วันในหน้าคลังหักส่วนนี้ออกแล้ว`;
+    if(sCm) note+=`${sAx?"<br>":""}<b>${sCm.toLocaleString()} บรรทัด item ซ้ำในใบ TO ของ CM POS</b> — คลังตัด 2 ครั้ง สาขารับครั้งเดียว · ให้คลังเช็คว่าส่งจริงกี่ชิ้น`;
+    document.getElementById("tfNote").innerHTML = note;
+    document.getElementById("tfshops").innerHTML = !s.shops.length? `<tr><td colspan="7" class="empty">ไม่มีข้อมูล</td></tr>` : s.shops.map(r=>`<tr class="clk ${XSHOP===r.shop_code?'on':''}" onclick="setXShop('${esc(r.shop_code)}')">
+      <td><div class="name">${esc(r.shop_code)} · ${esc(r.shop_name||"")}</div>${XSHOP===r.shop_code?'<div class="code">▸ กำลังกรองสาขานี้ (กดอีกครั้งเพื่อยกเลิก)</div>':""}</td>
+      <td class="num mono">${Number(r.docs).toLocaleString()}</td>
+      <td class="num mono">${Number(r.n_short)? `${money(r.short_value)}<div class="code">${r.n_short} บรรทัด</div>` : '<span class="code">–</span>'}</td>
+      <td class="num mono">${Number(r.n_missing)? `${money(r.missing_value)}<div class="code">${r.missing_docs} ใบ</div>` : '<span class="code">–</span>'}</td>
+      <td class="num mono hide-sm">${Number(r.n_pending)||'<span class="code">–</span>'}</td>
+      <td class="num mono hide-sm">${Number(r.n_dup)? `<span class="dup">${r.n_dup}</span>` : '<span class="code">–</span>'}</td>
+      <td class="num mono hide-sm">${r.avg_lag==null?'–':fmt(r.avg_lag,1)}</td></tr>`).join("");
+    document.getElementById("tfShopTxt").textContent = XSHOP? `กรอง ${XSHOP}` : "กดแถวเพื่อกรองสาขา";
+    tb.innerHTML = !d.rows.length? `<tr><td colspan="7" class="empty">ไม่มีรายการ 🎉</td></tr>` : d.rows.map(r=>{
+      const [lab,cls]=XSTL[r.status]||[r.status,"NOPAR"];
+      const recv = r.recv_qty==null? `<span class="code">ยังไม่รับ · ${r.age_days} วัน</span>`
+        : `<span class="mono">${fmtQ2(r.recv_qty,r.unit)}</span><div class="code">${esc(dDate(r.recv_date))}${r.recv_lag>0?` (+${r.recv_lag} วัน)`:""}${r.recv_docs?" · TI "+esc(r.recv_docs):""}</div>`;
+      return `<tr class="stbar ${cls}">
+        <td><div class="mono">TO ${esc(String(r.doc_no))}</div><div class="code">${esc(r.shop_code)} · ${esc(r.shop_name||"")} · ${esc(dDate(r.sent_date))}</div></td>
+        <td class="clk" onclick="openPOItem('${esc(r.item_code)}')"><div class="name">${esc(r.item_name||r.item_code)}</div><div class="code">${esc(r.item_code)} · ${esc(r.unit||"")}</div></td>
+        <td class="num"><span class="mono">${fmtQ2(r.sent_qty,r.unit)}</span>${r.dup_src==="AX"?`<div class="code dup">AX ลงซ้ำ ${r.n_journal} journal</div>`:r.dup_src==="CM"?`<div class="code dup">ซ้ำ ${r.n_sent_line} บรรทัดในใบ</div>`:""}</td>
+        <td class="num">${recv}</td>
+        <td class="num mono ${Number(r.diff_qty)<0?'neg':''}">${Number(r.diff_qty)===0?'<span class="code">0</span>':fmtQ2(r.diff_qty,r.unit)}</td>
+        <td class="num mono ${Number(r.diff_value)<0?'neg':''}">${r.diff_value==null||Number(r.diff_value)===0?'<span class="code">–</span>':money(r.diff_value)}</td>
+        <td><span class="badge b-${cls}">${lab}</span></td></tr>`;
+    }).join("");
+    document.getElementById("tfLineTxt").textContent = `${d.count.toLocaleString()} บรรทัด${d.count?` · ต่าง ${money(d.diff_value)}`:""}`;
+    document.getElementById("tfcountTxt").textContent = `ย้อน ${days} วัน`;
+    document.getElementById("tfSync").textContent = s.sync&&s.sync.synced_at? `· ข้อมูล ณ ${dTime(s.sync.synced_at)}` : "";
+  }catch(e){ tb.innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+function exportXfer(){ downloadXlsx("/api/central/xfer/export?"+xferQS(), "central_xfer_check"); }
 
 /* ---------- admin: จัดการ item ---------- */
 function debouncedItems(){ clearTimeout(dqi); dqi=setTimeout(loadItems,350); }
