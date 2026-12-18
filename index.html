@@ -634,8 +634,8 @@ tr.pick td{background:rgba(180,140,80,.08)}
     </div>
     <div class="code" style="margin-bottom:6px">ใช้เฉลี่ยตามวันในสัปดาห์</div>
     <div class="wkrow" id="hWk"></div>
-    <div class="hdays"><table><thead><tr><th>วันที่</th><th class="num">รับ</th><th class="num">ใช้</th><th class="num hide-sm">waste</th><th class="num hide-sm">ตรวจนับ</th><th class="num">คงเหลือ</th></tr></thead><tbody id="hRows"></tbody></table></div>
-    <div class="code" style="margin-top:10px">คงเหลือย้อนคำนวณจาก stock 08:00 − ยอดเคลื่อนไหว CM POS · ใช้ = ขาย + ใช้ผลิต + waste<span id="hOutNote"></span></div>
+    <div class="hdays"><table><thead><tr><th>วันที่</th><th class="num">รับ</th><th class="num">ใช้</th><th class="num hide-sm">waste</th><th class="num hide-sm">ตรวจนับ</th><th class="num hide-sm">อื่นๆ</th><th class="num">คงเหลือ</th></tr></thead><tbody id="hRows"></tbody></table></div>
+    <div class="code" style="margin-top:10px">คงเหลือย้อนคำนวณจาก stock 08:00 − ยอดเคลื่อนไหว CM POS · ใช้ = ขาย + ใช้ผลิต + waste (ช่อง waste รวมอยู่ในใช้แล้ว) · อื่นๆ = โอนออก / ปรับยอด (ชี้ดูประเภท) · คงเหลือเมื่อวาน + รับ − ใช้ + ตรวจนับ + อื่นๆ = คงเหลือวันนี้<span id="hOutNote"></span></div>
   </div>
 </div>
 
@@ -905,13 +905,19 @@ async function loadHist(){
   document.getElementById("hWk").innerHTML=wk.map(w=>{ const v=Number(w.avg_use)||0;
     return `<span>${WD[w.dow]}</span><div class="wkbar"><i class="${v>=mx*.85?'hi':''}" style="width:${v/mx*100}%"></i></div><span class="mono code" style="text-align:right">${fmtQ2(v,u)}</span>`; }).join("");
   document.getElementById("hRows").innerHTML=[...h.days].reverse().map(r=>`<tr>
-    <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtQ2(r.recv,u):'<span class="code">–</span>'}</td>
-    <td class="num mono">${r.use? fmtQ2(r.use,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm ${admin&&r.waste_out?'out':''}"${admin&&r.waste_out&&cost>0?` title="${money(r.waste*cost)}"`:""}>${r.waste? fmtQ2(r.waste,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm ${admin&&r.count_out?'out':''}"${admin&&r.count_adj&&cost>0?` title="${money(r.count_adj*cost).replace("฿-","-฿")}"`:""}>${r.count_adj? fmtQ2(r.count_adj,u):'<span class="code">–</span>'}</td>
-    <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtQ2(r.close_qty,u)}</td></tr>`).join("");
+    <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtH(r.recv,u):'<span class="code">–</span>'}</td>
+    <td class="num mono">${r.use? fmtH(r.use,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm ${admin&&r.waste_out?'out':''}"${admin&&r.waste_out&&cost>0?` title="${money(r.waste*cost)}"`:""}>${r.waste? fmtH(r.waste,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm ${admin&&r.count_out?'out':''}"${admin&&r.count_adj&&cost>0?` title="${money(r.count_adj*cost).replace("฿-","-฿")}"`:""}>${r.count_adj? fmtH(r.count_adj,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm"${r.other?` title="${esc(otherTxt(r.other_by,u))}"`:""}>${r.other? fmtH(r.other,u):'<span class="code">–</span>'}</td>
+    <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtH(r.close_qty,u)}</td></tr>`).join("");
   drawHist();
 }
+// ItrnCode ที่ไม่อยู่ใน รับ/ใช้/ตรวจนับ (api MOVE_GROUP → other)
+const ITRN_OTHER={OTRN:"โอนออก",IADJ:"ปรับยอดเข้า",OADJ:"ปรับยอดออก",IWIP:"รับจากผลิต",OGRP:"คืนผู้ขาย"};
+const otherTxt=(by,u)=>Object.entries(by||{}).map(([k,v])=>`${ITRN_OTHER[k]||k} (${k}) ${fmtH(v,u)}`).join(" · ");
+// ตารางรายวัน: ทศนิยม 2 ตำแหน่งเสมอ ให้บวกลบตามแถวได้ลงตัว (fmtQ2 ตัดทศนิยมเมื่อ ≥ 10)
+const fmtH = (v,unit)=> v==null? "–" : Number(v).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:2});
 function drawHist(h=HIST, svgId="hchart"){
   const svg=document.getElementById(svgId); if(!h||!h.days.length) return;
   const W=svg.clientWidth||700, H=240, L=46, R=10, T=12, B=24;
@@ -1229,11 +1235,11 @@ async function loadCHist(){
       <td class="num mono">${r.lead_days==null?"–":(r.lead_days<0?'<span class="code">คีย์ PO หลังรับ</span>':r.lead_days+" วัน")}</td>
       <td class="num">${r.late_days==null?"–":r.late_days>0?`<span class="late">ช้า ${r.late_days} วัน</span>`:'<span class="code">ตรงเวลา</span>'}</td></tr>`).join("");
   document.getElementById("cRows").innerHTML=[...h.days].reverse().map(r=>`<tr>
-    <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtQ2(r.recv,u):'<span class="code">–</span>'}</td>
-    <td class="num mono">${r.issue? fmtQ2(r.issue,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm">${r.count_adj? fmtQ2(r.count_adj,u):'<span class="code">–</span>'}</td>
-    <td class="num mono hide-sm">${r.other? fmtQ2(r.other,u):'<span class="code">–</span>'}</td>
-    <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtQ2(r.close_qty,u)}</td></tr>`).join("");
+    <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtH(r.recv,u):'<span class="code">–</span>'}</td>
+    <td class="num mono">${r.issue? fmtH(r.issue,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm">${r.count_adj? fmtH(r.count_adj,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm">${r.other? fmtH(r.other,u):'<span class="code">–</span>'}</td>
+    <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtH(r.close_qty,u)}</td></tr>`).join("");
   CHIST={...h, current_stock:h.stock_central, usage_day:h.issue_day, days_to_recv:toRecv};
   drawHist(CHIST,"cchart");
 }
