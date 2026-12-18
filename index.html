@@ -129,6 +129,37 @@ tbody tr:hover{background:var(--panel-2)}
 .shopchk.act{border-color:rgba(70,167,88,.5)}
 .mactions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
 .helpers{display:flex;gap:8px}
+/* forecast: อยู่ได้กี่วัน */
+#parsug{display:none}
+.cover{display:flex;align-items:center;gap:8px;min-width:120px}
+.ctrack{flex:1;height:7px;background:var(--panel-2);border-radius:4px;overflow:hidden}
+.ctrack i{display:block;height:100%;border-radius:4px}
+.cover .mono{font-size:13px;min-width:2.6em;text-align:right}
+.cdate{font-size:11px;color:var(--muted);white-space:nowrap}
+.clk{cursor:pointer}.clk:hover .name{color:var(--brass-2);text-decoration:underline}
+.modal.wide{max-width:880px}
+.hstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:4px 0 14px}
+.hstats div{background:var(--panel-2);border-radius:10px;padding:9px 12px}
+.hstats b{display:block;font-family:"IBM Plex Mono",monospace;font-size:18px}
+.hstats span{font-size:12px;color:var(--muted)}
+#hchart{width:100%;height:240px;display:block}
+.hleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0 14px}
+.hleg span::before{content:"";display:inline-block;width:14px;border-top:2px solid var(--c);margin-right:6px;vertical-align:4px}
+.hleg span.d::before{border-top-style:dashed}
+.wkrow{display:grid;grid-template-columns:2.4em minmax(0,1fr) 4.5em;gap:5px 8px;align-items:center;font-size:13px;margin-bottom:14px}
+.wkbar{height:12px;background:var(--panel-2);border-radius:4px;overflow:hidden}
+.wkbar i{display:block;height:100%;background:var(--slate)}.wkbar i.hi{background:var(--brass)}
+.hdays{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.hdays table{font-size:13px}.hdays td,.hdays th{padding:6px 10px}
+.params{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.params label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.params input{width:86px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;text-align:right;outline:none;font-size:14px}
+.params input:focus{border-color:var(--brass)}
+.formula{font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.formula b{color:var(--brass-2)}
+.up{color:#ff9a9d}.down{color:#7ed492}
+.chk{width:18px;height:18px;accent-color:var(--brass)}
+.mtag{font-size:11px;color:#f0c674;margin-left:6px}
 @media(max-width:640px){main{padding:14px}.hide-sm{display:none}.kpi .val{font-size:24px}}
 </style>
 </head>
@@ -154,8 +185,9 @@ tbody tr:hover{background:var(--panel-2)}
       <button id="navAdmin" onclick="showView('admin')">จัดการ Item</button>
       <button id="navCentral" onclick="showView('central')">คลังกลาง</button>
       <button id="navLogs" onclick="showView('logs')">Log</button>
+      <button id="navSug" onclick="showView('parsug')">Par แนะนำ</button>
     </div>
-    <select class="shop" id="shopSel" onchange="load()"></select>
+    <select class="shop" id="shopSel" onchange="onShop()"></select>
     <span class="fresh"><span class="pulse" id="pulse"></span><span id="freshTxt">—</span></span>
     <span class="spacer"></span>
     <span class="who hide-sm">สวัสดี <b id="whoName"></b> · <span id="whoRole"></span></span>
@@ -171,19 +203,21 @@ tbody tr:hover{background:var(--panel-2)}
       <button class="chip" data-f="REORDER" onclick="setFilter('REORDER')">สั่งด่วน</button>
       <button class="chip" data-f="WATCH" onclick="setFilter('WATCH')">ใกล้หมด</button>
       <button class="chip" data-f="AUDIT" onclick="setFilter('AUDIT')">ตรวจสอบ</button>
+      <button class="chip" data-f="COVER2" id="chipCover" onclick="setFilter('COVER2')" style="display:none">หมดใน 2 วัน</button>
       <label class="toggle"><input type="checkbox" id="onlyOrder" onchange="load()"> เฉพาะที่ต้องสั่ง</label>
       <button class="link" onclick="exportCSV()">⬇ Export ใบสั่ง</button>
     </div>
     <div class="tablewrap">
       <table>
         <thead><tr>
-          <th>วัตถุดิบ</th><th class="num">คงเหลือ</th><th class="num">Min</th><th class="num">Max</th>
+          <th>วัตถุดิบ</th><th class="num">คงเหลือ</th><th class="num hide-sm fc">ใช้/วัน</th><th class="fc">อยู่ได้ (วัน)</th>
+          <th class="num">Min</th><th class="num">Max</th>
           <th class="num">ต้องสั่ง</th><th class="num hide-sm">ต้นทุน</th><th>สถานะ</th>
         </tr></thead>
-        <tbody id="rows"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+        <tbody id="rows"><tr><td colspan="9" class="loading">กำลังโหลด…</td></tr></tbody>
       </table>
     </div>
-    <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00</span></div>
+    <div class="foot"><span id="countTxt"></span><span>stock อัปเดตวันละครั้ง (day-end) เวลา 08:00 · ใช้/วัน = เฉลี่ย 28 วัน (ขาย + ใช้ผลิต + waste) · กดชื่อ item ดูประวัติ</span></div>
   </main>
 
   <!-- CENTRAL: คลังกลาง H0013 -->
@@ -245,6 +279,36 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="foot"><span id="itemCount"></span><span>ตั้งได้ว่าสาขาไหนเห็น item · แก้ Min/Max · เพิ่ม/ลบ</span></div>
   </main>
 
+  <!-- ADMIN: Par แนะนำจากยอดใช้ -->
+  <main id="parsug">
+    <div class="kpis" id="skpis"></div>
+    <div class="params">
+      <label for="sLead">Lead time (วัน)<input id="sLead" class="mono" type="number" min="0" max="14" step="0.5" value="1"></label>
+      <label for="sSafe">Safety (วัน)<input id="sSafe" class="mono" type="number" min="0" max="14" step="0.5" value="1"></label>
+      <label for="sCycle">รอบส่ง (วัน)<input id="sCycle" class="mono" type="number" min="0.5" max="30" step="0.5" value="3.5"></label>
+      <label for="sMinDays">ใช้อย่างน้อย (วัน/28)<input id="sMinDays" class="mono" type="number" min="0" max="28" step="1" value="7"></label>
+      <button class="link" onclick="loadSug()">คำนวณใหม่</button>
+      <label class="toggle" style="flex-direction:row"><input type="checkbox" id="sOnlyChg" checked onchange="renderSug()"> เฉพาะที่เปลี่ยน</label>
+      <input class="search" id="sq" placeholder="ค้นหา item…" oninput="renderSug()">
+    </div>
+    <div class="formula"><b>Min</b> = ใช้/วัน × (lead + safety) · <b>Max</b> = ใช้/วัน × (lead + safety + รอบส่ง) · ใช้/วัน = เฉลี่ย 28 วัน · ปัดขึ้น (ชั่ง/ตวง ทีละ 0.1)</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th><input type="checkbox" class="chk" id="sAll" onchange="sugAll(this.checked)" aria-label="เลือกทั้งหมด"></th>
+          <th>วัตถุดิบ</th><th class="num">ใช้/วัน</th><th class="num hide-sm">ใช้ (วัน)</th>
+          <th class="num">Min เดิม → ใหม่</th><th class="num">Max เดิม → ใหม่</th><th class="hide-sm">หมายเหตุ</th>
+        </tr></thead>
+        <tbody id="srows"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="controls" style="margin-top:14px">
+      <button class="btn" style="width:auto;padding:10px 22px" id="sApply" onclick="applySug()">บันทึกที่เลือก</button>
+      <span class="code" id="sMsg"></span>
+    </div>
+    <div class="foot"><span id="scountTxt"></span><span>ค่าที่คนตั้งเอง (มีป้าย "ตั้งเอง") จะไม่ถูกติ๊กให้ · ทุกการบันทึกเข้า Log</span></div>
+  </main>
+
   <!-- ADMIN: Log (แก้ par / login) -->
   <main id="logs">
     <div class="kpis" id="lkpis"></div>
@@ -297,11 +361,34 @@ tbody tr:hover{background:var(--panel-2)}
   </div>
 </div>
 
+<!-- MODAL: ประวัติ item -->
+<div class="overlay" id="hov">
+  <div class="modal wide">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <div><h2 id="hTitle">—</h2><div class="msub" id="hSub"></div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select class="shop" id="hDays" onchange="loadHist()"><option value="28">28 วัน</option><option value="56">56 วัน</option><option value="90">90 วัน</option></select>
+        <button class="link" onclick="closeHist()">ปิด</button>
+      </div>
+    </div>
+    <div class="hstats" id="hStats"></div>
+    <svg id="hchart" role="img" aria-label="กราฟ stock ปิดรายวัน"></svg>
+    <div class="hleg">
+      <span style="--c:var(--ink)">stock ปิดรายวัน</span><span class="d" style="--c:var(--red)">คาดการณ์</span>
+      <span class="d" style="--c:var(--slate)">Min / Max</span><span style="--c:var(--brass-2)">● รับของ</span>
+    </div>
+    <div class="code" style="margin-bottom:6px">ใช้เฉลี่ยตามวันในสัปดาห์</div>
+    <div class="wkrow" id="hWk"></div>
+    <div class="hdays"><table><thead><tr><th>วันที่</th><th class="num">รับ</th><th class="num">ใช้</th><th class="num hide-sm">waste</th><th class="num hide-sm">ตรวจนับ</th><th class="num">คงเหลือ</th></tr></thead><tbody id="hRows"></tbody></table></div>
+    <div class="code" style="margin-top:10px">คงเหลือย้อนคำนวณจาก stock 08:00 − ยอดเคลื่อนไหว CM POS · ใช้ = ขาย + ใช้ผลิต + waste</div>
+  </div>
+</div>
+
 <script>
 const API = "https://forecast.mobile1234.site";
 let TOKEN = localStorage.getItem("if_token") || "";
 let ME = JSON.parse(localStorage.getItem("if_me") || "null");
-let FILTER = "all", VIEW = "dash";
+let FILTER = "all", VIEW = "dash", HAS_FC = false, HIST = null, SUG = [], SUGSEL = new Set();
 let dq = null, dqi = null, MITEM = null;
 
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
@@ -372,15 +459,18 @@ function showView(v){
   document.getElementById("central").style.display = v==="central"?"block":"none";
   document.getElementById("dead").style.display = v==="dead"?"block":"none";
   document.getElementById("logs").style.display = v==="logs"?"block":"none";
+  document.getElementById("parsug").style.display = v==="parsug"?"block":"none";
+  document.getElementById("navSug").classList.toggle("on", v==="parsug");
   document.getElementById("navDash").classList.toggle("on", v==="dash");
   document.getElementById("navAdmin").classList.toggle("on", v==="admin");
   const nc=document.getElementById("navCentral"); if(nc) nc.classList.toggle("on", v==="central");
   document.getElementById("navLogs").classList.toggle("on", v==="logs");
-  document.getElementById("shopSel").style.display = v==="dash"?"":"none";
+  document.getElementById("shopSel").style.display = (v==="dash"||v==="parsug")?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
   if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead();
-  else if(v==="logs") loadLogs();
+  else if(v==="logs") loadLogs(); else if(v==="parsug") loadSug();
 }
+function onShop(){ VIEW==="parsug"? loadSug() : load(); }
 
 function setFilter(f){
   FILTER=f;
@@ -398,13 +488,19 @@ async function load(){
     renderKPI(sum);
     let url="/api/forecast?shop="+encodeURIComponent(shop)+"&limit=2000";
     if(only) url+="&only_order=true";
+    else if(FILTER==="COVER2") url+="&cover_le=2";
     else if(FILTER!=="all") url+="&status="+FILTER;
     if(q) url+="&q="+encodeURIComponent(q);
-    const d=await api(url);
+    const [d, c2]=await Promise.all([api(url),
+      api("/api/forecast?shop="+encodeURIComponent(shop)+"&cover_le=2&limit=2000").catch(()=>null)]);
+    HAS_FC = !!(d.rows.length? ("days_cover" in d.rows[0]) : (c2 && c2.rows.length && "days_cover" in c2.rows[0]));
+    document.querySelectorAll("th.fc").forEach(t=>t.style.display=HAS_FC?"":"none");
+    document.getElementById("chipCover").style.display=HAS_FC?"":"none";
+    renderCoverKPI(HAS_FC && c2 ? c2.count : null);
     renderRows(d.rows);
     document.getElementById("countTxt").textContent=`แสดง ${d.count.toLocaleString()} รายการ`;
   }catch(e){
-    document.getElementById("rows").innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`;
+    document.getElementById("rows").innerHTML=`<tr><td colspan="9" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -430,7 +526,7 @@ function renderKPI(sum){
 
 function renderRows(rows){
   const tb=document.getElementById("rows");
-  if(!rows.length){ tb.innerHTML=`<tr><td colspan="7" class="empty">ไม่มีรายการ 🎉</td></tr>`; return; }
+  if(!rows.length){ tb.innerHTML=`<tr><td colspan="9" class="empty">ไม่มีรายการ 🎉</td></tr>`; return; }
   const admin=ME.role==="ADMIN";
   tb.innerHTML=rows.map(r=>{
     const st=r.status;
@@ -444,12 +540,149 @@ function renderRows(rows){
       : `<span class="mono">${fmtQ(r.max_qty,r.unit)}</span>`;
     const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmtQ(r.suggest_qty,r.unit)}</span>` : `<span class="code">–</span>`;
     const cost = Number(r.order_cost)>0? `<span class="mono">${money(r.order_cost)}</span>` : `<span class="code">–</span>`;
+    const fc = HAS_FC? `<td class="num hide-sm"><span class="mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit) : '<span class="code">–</span>'}</span></td>
+      <td>${coverCell(r)}</td>` : "";
     return `<tr class="stbar ${st}">
-      <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
-      <td class="num">${stock}</td><td class="num">${minCell}</td><td class="num">${maxCell}</td>
+      <td class="clk" onclick="openHist('${esc(r.shop_code)}','${esc(r.item_code)}')"><div class="name">${esc(r.item_name||'')}</div><div class="code">${esc(r.item_code)} · ${esc(r.unit||'')}</div></td>
+      <td class="num">${stock}</td>${fc}<td class="num">${minCell}</td><td class="num">${maxCell}</td>
       <td class="num">${sug}</td><td class="num hide-sm">${cost}</td>
       <td><span class="badge b-${st}">${STLABEL[st]||st}</span></td></tr>`;
   }).join("");
+}
+
+// ── forecast จากยอดใช้ ─────────────────────────────────────────────
+const fmtQ2 = (v,unit)=> v==null? "–" : Number(v).toLocaleString("th-TH",{minimumFractionDigits:0,
+   maximumFractionDigits: Math.abs(Number(v))<10 || WEIGH.has(String(unit||"").toUpperCase()) ? 2 : 0});
+const COVER_MAX = 14;
+const coverColor = c => c<=2? "var(--red)" : c<=5? "var(--amber)" : "var(--green)";
+const dShort = s => { const [y,m,d]=String(s).slice(0,10).split("-").map(Number);
+  return new Date(y,m-1,d).toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"}); };
+function coverCell(r){
+  if(r.days_cover==null) return `<span class="code">${Number(r.current_stock)<0? "ตรวจนับก่อน" : Number(r.usage_day)>0? "–" : "ไม่มีการใช้"}</span>`;
+  const c=Number(r.days_cover), w=Math.min(100, c/COVER_MAX*100);
+  return `<div class="cover" title="หมดประมาณ ${esc(dShort(r.stockout_date))}"><div class="ctrack"><i style="width:${Math.max(w,3)}%;background:${coverColor(c)}"></i></div>
+    <span class="mono">${c>=COVER_MAX? COVER_MAX+"+" : fmt(c,1)}</span></div>
+    <div class="cdate">หมด ${c<1? "วันนี้" : esc(dShort(r.stockout_date))}</div>`;
+}
+function renderCoverKPI(n){
+  const box=document.getElementById("kpis"); const old=document.getElementById("kpiCover"); if(old) old.remove();
+  if(n==null) return;
+  box.insertAdjacentHTML("afterbegin",`<div class="kpi red clk" id="kpiCover" onclick="setFilter('COVER2')"><div class="lab">หมดใน 2 วัน</div>
+     <div class="val mono">${Number(n).toLocaleString()}</div></div>`);
+}
+
+let HSHOP=null, HITEM=null;
+function openHist(shop,item){ HSHOP=shop; HITEM=item; document.getElementById("hov").classList.add("show"); loadHist(); }
+function closeHist(){ document.getElementById("hov").classList.remove("show"); HIST=null; }
+async function loadHist(){
+  const days=document.getElementById("hDays").value;
+  document.getElementById("hTitle").textContent="กำลังโหลด…"; document.getElementById("hSub").textContent="";
+  ["hStats","hWk","hRows"].forEach(i=>document.getElementById(i).innerHTML=""); document.getElementById("hchart").innerHTML="";
+  try{
+    HIST = await api(`/api/item/${encodeURIComponent(HITEM)}/history?shop=${encodeURIComponent(HSHOP)}&days=${days}`);
+  }catch(e){
+    document.getElementById("hTitle").textContent="โหลดประวัติไม่สำเร็จ";
+    document.getElementById("hSub").textContent=e.message; return;
+  }
+  const h=HIST, u=h.unit;
+  document.getElementById("hTitle").textContent=h.item_name||h.item_code;
+  document.getElementById("hSub").textContent=`${h.item_code} · ${h.shop_code} ${h.shop_name||""} · หน่วย ${u||"–"} · Min ${fmtQ2(h.min_qty,u)} / Max ${fmtQ2(h.max_qty,u)}`;
+  const st=[[fmtQ2(h.current_stock,u),"คงเหลือ (08:00)"],[Number(h.usage_day)>0?fmtQ2(h.usage_day,u):"0","ใช้/วัน (28 วัน)"],
+    [Number(h.usage_7d)>0?fmtQ2(h.usage_7d,u):"0","ใช้/วัน (7 วัน)"],
+    [h.days_cover==null?"–":fmt(h.days_cover,1)+" วัน","อยู่ได้"],[h.days_cover==null?"–":(Number(h.days_cover)<1?"วันนี้":dShort(h.stockout_date)),"หมดประมาณ"]];
+  document.getElementById("hStats").innerHTML=st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join("");
+  const WD=["จ","อ","พ","พฤ","ศ","ส","อา"], wk=h.weekday||[], mx=Math.max(0,...wk.map(w=>Number(w.avg_use)||0))||1;
+  document.getElementById("hWk").innerHTML=wk.map(w=>{ const v=Number(w.avg_use)||0;
+    return `<span>${WD[w.dow]}</span><div class="wkbar"><i class="${v>=mx*.85?'hi':''}" style="width:${v/mx*100}%"></i></div><span class="mono code" style="text-align:right">${fmtQ2(v,u)}</span>`; }).join("");
+  document.getElementById("hRows").innerHTML=[...h.days].reverse().map(r=>`<tr>
+    <td>${esc(dShort(r.date))}</td><td class="num mono">${r.recv? fmtQ2(r.recv,u):'<span class="code">–</span>'}</td>
+    <td class="num mono">${r.use? fmtQ2(r.use,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm">${r.waste? fmtQ2(r.waste,u):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm">${r.count_adj? fmtQ2(r.count_adj,u):'<span class="code">–</span>'}</td>
+    <td class="num mono ${Number(r.close_qty)<0?'neg':''}">${fmtQ2(r.close_qty,u)}</td></tr>`).join("");
+  drawHist();
+}
+function drawHist(){
+  const h=HIST, svg=document.getElementById("hchart"); if(!h||!h.days.length) return;
+  const W=svg.clientWidth||700, H=240, L=46, R=10, T=12, B=24;
+  const hist=h.days.map(r=>r.close_qty==null?null:Number(r.close_qty));
+  const u=Number(h.usage_day)||0, proj=[]; let v=hist[hist.length-1];
+  if(u>0 && v!=null && v>0){ for(let i=0;i<14 && v>0;i++){ v=Math.max(0,v-u); proj.push(v); } }
+  const n=hist.length+proj.length, vals=[...hist,...proj,Number(h.max_qty)||0].filter(x=>x!=null);
+  const top=Math.max(...vals,1)*1.1, bot=Math.min(0,...vals);
+  const x=i=>L+(W-L-R)*i/Math.max(n-1,1), y=val=>T+(H-T-B)*(1-(val-bot)/(top-bot));
+  const path=(pts,i0)=>pts.map((p,i)=>p==null?"":`${i&&pts[i-1]!=null?"L":"M"}${x(i+i0).toFixed(1)},${y(p).toFixed(1)}`).join("");
+  let g="";
+  [bot,(top+bot)/2,top].forEach(t=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtQ2(t,h.unit)}</text>`; });
+  const step=Math.max(1,Math.round(n/6));
+  for(let i=0;i<n;i+=step){ const d=i<hist.length? h.days[i].date : null;
+    const lab = d? dShort(d).replace(/^\S+\s/,"") : "+"+(i-hist.length+1)+" วัน";
+    g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" fill="var(--muted)" font-size="11">${esc(lab)}</text>`; }
+  if(proj.length) g+=`<rect x="${x(hist.length-1)}" y="${T}" width="${W-R-x(hist.length-1)}" height="${H-T-B}" fill="rgba(255,255,255,.03)"/>`;
+  [h.min_qty,h.max_qty].forEach(m=>{ if(m!=null) g+=`<line x1="${L}" x2="${W-R}" y1="${y(Number(m))}" y2="${y(Number(m))}" stroke="var(--slate)" stroke-dasharray="4 4"/>`; });
+  if(bot<0) g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)"/>`;
+  g+=`<path d="${path(hist,0)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  if(proj.length) g+=`<path d="${path([hist[hist.length-1],...proj],hist.length-1)}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  h.days.forEach((r,i)=>{ if(r.recv>0 && hist[i]!=null) g+=`<circle cx="${x(i)}" cy="${y(hist[i])}" r="3.5" fill="var(--brass-2)"><title>รับ ${fmtQ2(r.recv,h.unit)}</title></circle>`; });
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML=g;
+}
+window.addEventListener("resize",()=>{ if(HIST) drawHist(); });
+
+// ── Par แนะนำ (ADMIN) ──────────────────────────────────────────────
+function sugParams(){
+  const g=id=>document.getElementById(id).value;
+  return {lead:Number(g("sLead")), safety:Number(g("sSafe")), cycle:Number(g("sCycle")), min_use_days:Number(g("sMinDays"))};
+}
+async function loadSug(){
+  const shop=document.getElementById("shopSel").value, p=sugParams();
+  const tb=document.getElementById("srows"); tb.innerHTML=`<tr><td colspan="7" class="loading">กำลังคำนวณ…</td></tr>`;
+  document.getElementById("sMsg").textContent="";
+  try{
+    const d=await api(`/api/par/suggest?shop=${encodeURIComponent(shop)}&lead=${p.lead}&safety=${p.safety}&cycle=${p.cycle}&min_use_days=${p.min_use_days}`);
+    SUG=d.rows; SUGSEL=new Set(SUG.filter(r=>r.changed && !r.manual).map(r=>r.item_code));
+    const eq=SUG.filter(r=>r.min_qty!=null && r.min_qty===r.max_qty).length;
+    document.getElementById("skpis").innerHTML=[["brass","รายการ",d.count],["amber","แนะนำให้เปลี่ยน",d.n_changed],
+      ["red","Min = Max เดิม",eq],["","คนตั้งเอง",SUG.filter(r=>r.manual).length]]
+      .map(([c,l,v])=>`<div class="kpi ${c}"><div class="lab">${l}</div><div class="val mono">${Number(v).toLocaleString()}</div></div>`).join("");
+    renderSug();
+  }catch(e){ SUG=[]; tb.innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; updSugBtn(); }
+}
+function arrowQ(a,b,unit){
+  if(b==null) return `<span class="mono">${fmtQ2(a,unit)}</span>`;
+  const cls = a==null? "" : b>a? "up" : b<a? "down" : "";
+  return `<span class="code mono">${fmtQ2(a,unit)}</span> → <b class="mono ${cls}">${fmtQ2(b,unit)}</b>`;
+}
+function renderSug(){
+  const q=document.getElementById("sq").value.trim().toLowerCase(), only=document.getElementById("sOnlyChg").checked;
+  const list=SUG.filter(r=>(!only||r.changed) && (!q || (r.item_code+" "+(r.item_name||"")).toLowerCase().includes(q)));
+  const tb=document.getElementById("srows");
+  tb.innerHTML = !list.length? `<tr><td colspan="7" class="empty">ไม่มีรายการ</td></tr>` : list.map(r=>`<tr class="stbar ${r.changed?'WATCH':'OK'}">
+    <td>${r.changed? `<input type="checkbox" class="chk" data-c="${esc(r.item_code)}" ${SUGSEL.has(r.item_code)?"checked":""} onchange="sugPick(this)" aria-label="เลือก">`:""}</td>
+    <td class="clk" onclick="openHist('${esc(document.getElementById("shopSel").value)}','${esc(r.item_code)}')"><div class="name">${esc(r.item_name||r.item_code)}${r.manual?'<span class="mtag">ตั้งเอง</span>':""}</div>
+        <div class="code">${esc(r.item_code)} · ${esc(r.unit||"")}${r.manual? " · "+esc(r.updated_by||""):""}</div></td>
+    <td class="num mono">${Number(r.usage_day)>0? fmtQ2(r.usage_day,r.unit):'<span class="code">–</span>'}</td>
+    <td class="num mono hide-sm">${r.use_days_28}</td>
+    <td class="num">${arrowQ(r.min_qty,r.new_min,r.unit)}</td><td class="num">${arrowQ(r.max_qty,r.new_max,r.unit)}</td>
+    <td class="hide-sm"><span class="code">${esc(r.note)}</span></td></tr>`).join("");
+  const vis=list.filter(r=>r.changed);
+  document.getElementById("sAll").checked = vis.length>0 && vis.every(r=>SUGSEL.has(r.item_code));
+  document.getElementById("scountTxt").textContent=`แสดง ${list.length.toLocaleString()} จาก ${SUG.length.toLocaleString()} รายการ`;
+  updSugBtn();
+}
+function sugPick(el){ el.checked? SUGSEL.add(el.dataset.c) : SUGSEL.delete(el.dataset.c); updSugBtn(); renderSugAllBox(); }
+function renderSugAllBox(){ const vis=[...document.querySelectorAll("#srows input[data-c]")]; document.getElementById("sAll").checked=vis.length>0&&vis.every(i=>i.checked); }
+function sugAll(on){ document.querySelectorAll("#srows input[data-c]").forEach(i=>{ i.checked=on; on? SUGSEL.add(i.dataset.c) : SUGSEL.delete(i.dataset.c); }); updSugBtn(); }
+function updSugBtn(){ const b=document.getElementById("sApply"); b.textContent=`บันทึกที่เลือก (${SUGSEL.size})`; b.disabled=!SUGSEL.size; }
+async function applySug(){
+  if(!SUGSEL.size) return;
+  const shop=document.getElementById("shopSel").value;
+  if(!confirm(`บันทึก Min/Max ใหม่ ${SUGSEL.size} รายการ ของสาขา ${shop}?\n(ทุกการเปลี่ยนจะถูกบันทึกใน Log)`)) return;
+  const b=document.getElementById("sApply"); b.disabled=true;
+  try{
+    const d=await api("/api/par/suggest/apply",{method:"POST",body:JSON.stringify({shop,...sugParams(),items:[...SUGSEL]})});
+    await loadSug();
+    document.getElementById("sMsg").textContent=`✔ บันทึกแล้ว ${d.updated} รายการ`+(d.skipped.length? ` · ข้าม ${d.skipped.length} (ไม่มีค่าแนะนำ/ไม่เปลี่ยน)`:"");
+  }catch(e){ document.getElementById("sMsg").textContent="บันทึกไม่สำเร็จ: "+e.message; b.disabled=false; }
 }
 
 async function savePar(shop,item,which,val){
@@ -782,6 +1015,8 @@ function exportLogCSV(){
 
 document.getElementById("p").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 document.getElementById("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
+document.getElementById("hov").addEventListener("click",e=>{if(e.target.id==="hov")closeHist();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape" && document.getElementById("hov").classList.contains("show")) closeHist();});
 
 if(TOKEN && ME){ startApp(); } else { document.getElementById("login").style.display="grid"; }
 </script>
