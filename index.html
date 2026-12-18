@@ -86,6 +86,7 @@ tbody tr:hover{background:var(--panel-2)}
 .stbar.REORDER{border-color:var(--red)} .stbar.WATCH{border-color:var(--amber)}
 .stbar.OK{border-color:var(--green)} .stbar.AUDIT{border-color:var(--purple)}
 .stbar.MANUAL{border-color:var(--slate)} .stbar.NODATA{border-color:var(--gray)}
+.stbar.ORDERED{border-color:#568cc8} .stbar.NOPAR{border-color:var(--slate)}
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:4px 9px;border-radius:6px;white-space:nowrap}
 .b-REORDER{background:rgba(229,72,77,.15);color:#ff9a9d}
 .b-WATCH{background:rgba(230,167,44,.15);color:#f0c674}
@@ -93,6 +94,8 @@ tbody tr:hover{background:var(--panel-2)}
 .b-AUDIT{background:rgba(142,95,208,.16);color:#c3a2f0}
 .b-MANUAL{background:rgba(91,112,133,.18);color:#a9bccf}
 .b-NODATA{background:rgba(90,96,105,.2);color:#9aa0a8}
+.b-ORDERED{background:rgba(86,140,200,.16);color:#9cc3ef}
+.b-NOPAR{background:rgba(91,112,133,.18);color:#a9bccf}
 .parinput{width:66px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:5px 7px;font-size:13px;text-align:right;outline:none}
 .parinput:focus{border-color:var(--brass)}
 .neg{color:#ff9a9d}
@@ -104,6 +107,9 @@ tbody tr:hover{background:var(--panel-2)}
 #admin{display:none}
 #central{display:none}
 #dead{display:none}
+#cpo{display:none}
+.po{font-size:12px;line-height:1.35}
+.po .late{font-size:11px}
 #logs{display:none}
 .arrow{color:var(--muted);margin:0 3px}
 .ts{white-space:nowrap}
@@ -249,24 +255,57 @@ tr.pick td{background:rgba(180,140,80,.08)}
       <button class="chip" data-cf="all" onclick="setCFilter('all')">ทั้งหมด</button>
       <button class="chip" data-cf="REORDER" onclick="setCFilter('REORDER')">ต้องสั่ง</button>
       <button class="chip" data-cf="AUDIT" onclick="setCFilter('AUDIT')">ตรวจสอบ</button>
+      <button class="chip" data-cf="ORDERED" onclick="setCFilter('ORDERED')">สั่งแล้ว (PO)</button>
       <label class="toggle"><input type="checkbox" id="onlyDemand" onchange="loadCentral()"> เฉพาะที่มี demand</label>
       <button class="link" onclick="exportCentral()">⬇ ใบสั่งซัพพลายเออร์</button>
       <button class="link" onclick="showDead()">💀 Dead Stock</button>
+      <button class="link" onclick="showPO('stale')">📦 PO ค้าง</button>
     </div>
     <div class="tablewrap">
       <table>
         <thead><tr>
           <th>วัตถุดิบ</th><th class="num">stock คลัง</th><th class="num">demand รวม</th>
-          <th class="num">คงเหลือสุทธิ</th><th class="num">Min</th><th class="num">Max</th>
+          <th class="num">คงเหลือสุทธิ</th><th class="num">PO กำลังเข้า</th><th class="num">Min</th><th class="num">Max</th>
           <th class="num">ต้องสั่ง</th><th class="num hide-sm">สาขา</th><th>สถานะ</th>
         </tr></thead>
-        <tbody id="crows"><tr><td colspan="9" class="loading">กำลังโหลด…</td></tr></tbody>
+        <tbody id="crows"><tr><td colspan="10" class="loading">กำลังโหลด…</td></tr></tbody>
       </table>
     </div>
-    <div class="foot"><span id="ccountTxt"></span><span>demand = Σ ทุกสาขา · stock จาก AX (day-end ≤18:00)</span></div>
+    <div class="foot"><span id="ccountTxt"></span><span>demand = Σ ทุกสาขา · stock จาก AX (day-end ≤18:00) · ต้องสั่ง = หัก PO ที่กำหนดส่ง ±14 วันแล้ว · <b>สั่งแล้ว</b> = ถ้าไม่นับ PO จะต้องสั่ง · กดชื่อ item ดู PO <span id="cPoSync"></span></span></div>
   </main>
 
   <!-- CENTRAL: Dead Stock -->
+  <!-- CENTRAL: PO ค้างรับ / กำลังเข้า (AX ผ่าน ghc_ax) -->
+  <main id="cpo">
+    <div class="kpis" id="pkpis"></div>
+    <div class="controls">
+      <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
+      <button class="chip" data-pk="stale" onclick="setPOKind('stale')">ค้าง (เลยกำหนด &gt; 14 วัน)</button>
+      <button class="chip" data-pk="coming" onclick="setPOKind('coming')">กำลังเข้า</button>
+      <button class="chip" data-pk="all" onclick="setPOKind('all')">ทั้งหมด</button>
+      <input class="search" id="pq" placeholder="ค้นหา item / เลข PO / ผู้ขาย…" oninput="debouncedPO()">
+      <button class="link" onclick="exportPOCSV()">⬇ CSV</button>
+    </div>
+    <div class="sec">แยกตามผู้ขาย</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ผู้ขาย</th><th class="num">ใบ PO</th><th class="num">บรรทัด</th><th class="num">มูลค่าค้างรับ</th></tr></thead>
+        <tbody id="pvend"><tr><td colspan="4" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sec">รายการ PO</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>กำหนดส่ง</th><th>PO</th><th>วัตถุดิบ</th><th class="num">ค้างรับ</th><th class="num hide-sm">= หน่วย stock</th>
+          <th class="num">มูลค่า</th><th class="num hide-sm">stock คลังตอนนี้</th>
+        </tr></thead>
+        <tbody id="prows"><tr><td colspan="7" class="loading">กำลังโหลด…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="pcountTxt"></span><span id="pnote"></span></div>
+  </main>
+
   <main id="dead">
     <div class="controls">
       <button class="link" onclick="showView('central')">← กลับคลังกลาง</button>
@@ -443,6 +482,18 @@ tr.pick td{background:rgba(180,140,80,.08)}
   </div>
 </div>
 
+<!-- MODAL: PO ของ item คลังกลาง -->
+<div class="overlay" id="pov">
+  <div class="modal wide">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <div><h2 id="poTitle">—</h2><div class="msub" id="poSub"></div></div>
+      <button class="link" onclick="closePOItem()">ปิด</button>
+    </div>
+    <div class="hdays" style="max-height:420px"><table><thead><tr><th>กำหนดส่ง</th><th>PO</th><th>ผู้ขาย</th><th class="num">ค้างรับ</th><th class="num">= หน่วย stock</th><th class="num">มูลค่า</th></tr></thead><tbody id="poRows"></tbody></table></div>
+    <div class="code" style="margin-top:10px">PO เปิดใน AX (ผ่าน ghc_ax ทุกชั่วโมง) · นับเป็น "กำลังเข้า" เฉพาะกำหนดส่ง วันนี้ ±14 วัน · เลยกำหนดเกิน 14 วัน = ค้าง ควรให้จัดซื้อปิดใน AX</div>
+  </div>
+</div>
+
 <!-- MODAL: ประวัติ item -->
 <div class="overlay" id="hov">
   <div class="modal wide">
@@ -474,7 +525,7 @@ let FILTER = "all", VIEW = "dash", HAS_FC = false, HIST = null, SUG = [], SUGSEL
 let dq = null, dqi = null, MITEM = null, DROWS = [], LOSSI = [], dqx = null;
 
 const STLABEL = {REORDER:"สั่งด่วน",WATCH:"ใกล้หมด",OK:"พอ",AUDIT:"ตรวจสอบ",MANUAL:"สั่งตามต้องการ",NODATA:"ไม่มีข้อมูล"};
-const CSTLABEL = {AUDIT:"ตรวจสอบ",REORDER:"ต้องสั่ง",WATCH:"ใกล้หมด",NOPAR:"ยังไม่ตั้ง par",OK:"พอ",NODATA:"ไม่มีข้อมูล"};
+const CSTLABEL = {AUDIT:"ตรวจสอบ",REORDER:"ต้องสั่ง",WATCH:"ใกล้หมด",ORDERED:"สั่งแล้ว",NOPAR:"ยังไม่ตั้ง par",OK:"พอ",NODATA:"ไม่มีข้อมูล"};
 let CFILTER="all", dqc=null;
 const fmt = (n,d=2)=> n==null? "–" : Number(n).toLocaleString("th-TH",{minimumFractionDigits:0,maximumFractionDigits:d});
 const money = n => "฿"+Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:0});
@@ -543,6 +594,7 @@ function showView(v){
   document.getElementById("admin").style.display = v==="admin"?"block":"none";
   document.getElementById("central").style.display = v==="central"?"block":"none";
   document.getElementById("dead").style.display = v==="dead"?"block":"none";
+  document.getElementById("cpo").style.display = v==="cpo"?"block":"none";
   document.getElementById("logs").style.display = v==="logs"?"block":"none";
   document.getElementById("parsug").style.display = v==="parsug"?"block":"none";
   document.getElementById("loss").style.display = v==="loss"?"block":"none";
@@ -554,7 +606,7 @@ function showView(v){
   document.getElementById("navLogs").classList.toggle("on", v==="logs");
   document.getElementById("shopSel").style.display = (v==="dash"||v==="parsug")?"":"none";
   document.querySelector(".fresh").style.display = v==="dash"?"":"none";
-  if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead();
+  if(v==="dash") load(); else if(v==="admin") loadItems(); else if(v==="central") loadCentral(); else if(v==="dead") loadDead(); else if(v==="cpo") loadPO();
   else if(v==="logs") loadLogs(); else if(v==="parsug") loadSug(); else if(v==="loss") loadLoss();
 }
 function onShop(){ VIEW==="parsug"? loadSug() : load(); }
@@ -869,21 +921,26 @@ async function loadCentral(){
     renderCRows(d.rows);
     document.getElementById("ccountTxt").textContent=`แสดง ${d.count.toLocaleString()} รายการ`;
   }catch(e){
-    document.getElementById("crows").innerHTML=`<tr><td colspan="9" class="empty">โหลดไม่สำเร็จ — ${e.message}</td></tr>`;
+    document.getElementById("crows").innerHTML=`<tr><td colspan="10" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`;
   }
 }
 
 function renderCKPI(sum){
   const m=Object.fromEntries((sum.kpi||[]).map(k=>[k.status,k]));
   const cards=[{k:"REORDER",cls:"red",lab:"ต้องสั่ง"},{k:"AUDIT",cls:"purple",lab:"ตรวจสอบ"},
-    {k:"WATCH",cls:"amber",lab:"ใกล้หมด"},{k:"NOPAR",cls:"",lab:"ยังไม่ตั้ง par"},{k:"OK",cls:"green",lab:"พอ"}];
-  document.getElementById("ckpis").innerHTML=cards.map(c=>`<div class="kpi ${c.cls}"><div class="lab">${c.lab}</div>
+    {k:"WATCH",cls:"amber",lab:"ใกล้หมด"},{k:"ORDERED",cls:"",lab:"สั่งแล้ว (PO)"},{k:"NOPAR",cls:"",lab:"ยังไม่ตั้ง par"},{k:"OK",cls:"green",lab:"พอ"}];
+  let html=cards.map(c=>`<div class="kpi ${c.cls} clk" onclick="setCFilter('${c.k}')"><div class="lab">${c.lab}</div>
      <div class="val mono">${(m[c.k]?.n||0).toLocaleString()}</div></div>`).join("");
+  const ps=sum.po_stale;
+  if(ps && ps.n) html+=`<div class="kpi amber clk" onclick="showPO('stale')"><div class="lab">PO ค้าง (เลยกำหนด &gt; 14 วัน)</div>
+     <div class="val mono">${Number(ps.docs).toLocaleString()} ใบ</div><div class="code">${Number(ps.n).toLocaleString()} บรรทัด · ${money(ps.v)}</div></div>`;
+  document.getElementById("ckpis").innerHTML=html;
+  const sy=sum.po_sync; document.getElementById("cPoSync").textContent = sy? `· PO ณ ${dTime(sy.refreshed_at)} (AX → ghc_ax ${dTime(sy.ax_loaded_at)})` : "· ยังไม่มีข้อมูล PO";
 }
 
 function renderCRows(rows){
   const tb=document.getElementById("crows");
-  if(!rows.length){ tb.innerHTML=`<tr><td colspan="9" class="empty">ไม่มีรายการ</td></tr>`; return; }
+  if(!rows.length){ tb.innerHTML=`<tr><td colspan="10" class="empty">ไม่มีรายการ</td></tr>`; return; }
   const canEdit = ME.role==="ADMIN" || ME.role==="WAREHOUSE";
   tb.innerHTML=rows.map(r=>{
     const st=r.status;
@@ -900,8 +957,8 @@ function renderCRows(rows){
     const sug = Number(r.suggest_qty)>0? `<span class="mono">${fmtQ(r.suggest_qty,r.unit)}</span>` : `<span class="code">–</span>`;
     const dem = Number(r.demand_total)>0? `<span class="mono">${fmtQ(r.demand_total,r.unit)}</span>` : `<span class="code">–</span>`;
     return `<tr class="stbar ${st}">
-      <td><div class="name">${r.item_name||''}</div><div class="code">${r.item_code} · ${r.unit||''}</div></td>
-      <td class="num">${sc}</td><td class="num">${dem}</td><td class="num">${net}</td>
+      <td class="clk" onclick="openPOItem('${esc(r.item_code)}')"><div class="name">${esc(r.item_name||'')}</div><div class="code">${esc(r.item_code)} · ${esc(r.unit||'')}</div></td>
+      <td class="num">${sc}</td><td class="num">${dem}</td><td class="num">${net}</td><td class="num">${poCell(r)}</td>
       <td class="num">${minCell}</td><td class="num">${maxCell}</td>
       <td class="num">${sug}</td>
       <td class="num hide-sm"><span class="code">${r.n_shop||0}</span></td>
@@ -930,6 +987,76 @@ async function exportCentral(){
     a.download=`central_order_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   }catch(e){ alert(e.message); }
+}
+
+/* ---------- central: PO (AX ผ่าน ghc_ax) ---------- */
+const dTime = s => { if(!s) return "–"; const d=new Date(s);
+  return d.toLocaleDateString("th-TH",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}); };
+const dDate = s => { if(!s) return "–"; const y=String(s).slice(0,4);
+  return y===String(new Date().getFullYear())? dShort(s) : dShort(s)+" "+(Number(y)+543); };
+const lateTxt = n => n==null? "" : n>0? `<span class="late">เลย ${Number(n).toLocaleString()} วัน</span>` : n===0? "วันนี้" : `อีก ${-n} วัน`;
+function poCell(r){
+  const has=Number(r.on_order)>0, later=Number(r.po_qty_all)>Number(r.on_order);
+  let h = has? `<span class="mono">${fmtQ(r.on_order,r.unit)}</span>` : '<span class="code">–</span>';
+  if(r.po_next_date){ const late = r.po_next_date < new Date().toISOString().slice(0,10);
+    h+=`<div class="code po"><span class="${late?'late':''}">${late?"เลยกำหนด ":"~"}${esc(dShort(r.po_next_date))}</span>${later&&!has?" (เกิน 14 วัน)":""}</div>`; }
+  if(Number(r.n_stale)>0) h+=`<div class="code po"><span class="late">ค้าง ${r.n_stale} บรรทัด</span></div>`;
+  return h;
+}
+let POKIND="stale", POROWS=[], dqp=null;
+function showPO(kind){ POKIND=kind||"stale"; showView("cpo"); }
+function setPOKind(k){ POKIND=k; loadPO(); }
+function debouncedPO(){ clearTimeout(dqp); dqp=setTimeout(loadPO,350); }
+async function loadPO(){
+  document.querySelectorAll("[data-pk]").forEach(c=>c.classList.toggle("on", c.dataset.pk===POKIND));
+  const q=document.getElementById("pq").value.trim(), tb=document.getElementById("prows");
+  tb.innerHTML=`<tr><td colspan="7" class="loading">กำลังโหลด…</td></tr>`;
+  try{
+    const d=await api(`/api/central/po?kind=${POKIND}${q?"&q="+encodeURIComponent(q):""}`);
+    POROWS=d.rows;
+    document.getElementById("pkpis").innerHTML=[["amber","ใบ PO",d.docs.toLocaleString()],["","บรรทัด",d.count.toLocaleString()],
+      ["brass","มูลค่าค้างรับ",money(d.value)],["","ผู้ขาย",d.vendors.length.toLocaleString()]]
+      .map(([c,l,v])=>`<div class="kpi ${c}"><div class="lab">${l}</div><div class="val mono">${v}</div></div>`).join("");
+    document.getElementById("pvend").innerHTML = !d.vendors.length? `<tr><td colspan="4" class="empty">ไม่มี</td></tr>` :
+      d.vendors.slice(0,15).map(v=>`<tr class="clk" onclick="document.getElementById('pq').value=this.dataset.v;loadPO()" data-v="${esc(v.vendor||"")}"><td><div class="name">${esc(v.vendor||"–")}</div></td>
+        <td class="num mono">${v.docs}</td><td class="num mono">${v.lines}</td><td class="num mono">${money(v.value)}</td></tr>`).join("")
+      + (d.vendors.length>15? `<tr><td colspan="4" class="code">… อีก ${d.vendors.length-15} ราย</td></tr>` : "");
+    tb.innerHTML = !d.rows.length? `<tr><td colspan="7" class="empty">ไม่มี PO 🎉</td></tr>` : d.rows.map(r=>`<tr class="stbar ${r.days_late>14?'REORDER':r.days_late>0?'WATCH':'OK'}">
+      <td><div class="mono">${esc(dDate(r.delivery_date))}</div><div class="code">${lateTxt(r.days_late)}</div></td>
+      <td><div class="mono">${esc(r.purch_id)}</div><div class="code">${esc(r.vendor_name||r.vendor_id||"")}${r.created_by? " · "+esc(r.created_by):""}</div></td>
+      <td class="clk" onclick="openPOItem('${esc(r.item_code)}')"><div class="name">${esc(r.item_name||r.item_code)}</div><div class="code">${esc(r.item_code)}</div></td>
+      <td class="num mono">${fmtQ2(r.remain_purch,r.purch_unit)} <span class="code">${esc(r.purch_unit||"")}</span>${Number(r.received_qty)>0?`<div class="code">รับแล้ว ${fmtQ2(r.received_qty,r.purch_unit)}</div>`:""}</td>
+      <td class="num mono hide-sm">${fmtQ2(r.remain_invent,r.unit)} <span class="code">${esc(r.unit||"")}</span></td>
+      <td class="num mono">${money(r.remain_value)}</td>
+      <td class="num mono hide-sm ${Number(r.stock_central)<0?'neg':''}">${r.stock_central==null?'<span class="code">–</span>':fmtQ2(r.stock_central,r.unit)}</td></tr>`).join("");
+    document.getElementById("pcountTxt").textContent=`แสดง ${d.count.toLocaleString()} บรรทัด`;
+    document.getElementById("pnote").textContent = (POKIND==="stale"? "เลยกำหนดส่งเกิน 14 วันแต่ยังเปิดอยู่ใน AX — ไม่นับเป็นของกำลังเข้า · ให้จัดซื้อตรวจ: รับแล้วแต่ไม่ได้บันทึก / ยกเลิก / ปิด · " : "")
+      + (d.sync? `PO ณ ${dTime(d.sync.refreshed_at)}` : "");
+  }catch(e){ POROWS=[]; tb.innerHTML=`<tr><td colspan="7" class="empty">โหลดไม่สำเร็จ — ${esc(e.message)}</td></tr>`; }
+}
+async function openPOItem(code){
+  document.getElementById("pov").classList.add("show");
+  document.getElementById("poTitle").textContent="กำลังโหลด…"; document.getElementById("poSub").textContent=""; document.getElementById("poRows").innerHTML="";
+  try{
+    const d=await api(`/api/central/po?kind=all&item=${encodeURIComponent(code)}`), r0=d.rows[0];
+    document.getElementById("poTitle").textContent = r0? (r0.item_name||code) : code;
+    document.getElementById("poSub").textContent = r0? `${code} · stock คลัง ${fmtQ2(r0.stock_central,r0.unit)} ${r0.unit||""} · PO เปิด ${d.docs} ใบ ${money(d.value)}` : `${code} · ไม่มี PO เปิดใน AX`;
+    document.getElementById("poRows").innerHTML = !d.rows.length? `<tr><td colspan="6" class="empty">ไม่มี PO เปิด</td></tr>` : d.rows.map(r=>`<tr>
+      <td><div class="mono">${esc(dDate(r.delivery_date))}</div><div class="code">${lateTxt(r.days_late)}</div></td>
+      <td><span class="mono">${esc(r.purch_id)}</span></td><td>${esc(r.vendor_name||"")}</td>
+      <td class="num mono">${fmtQ2(r.remain_purch,r.purch_unit)} ${esc(r.purch_unit||"")}</td>
+      <td class="num mono">${fmtQ2(r.remain_invent,r.unit)} ${esc(r.unit||"")}</td><td class="num mono">${money(r.remain_value)}</td></tr>`).join("");
+  }catch(e){ document.getElementById("poTitle").textContent="โหลดไม่สำเร็จ"; document.getElementById("poSub").textContent=e.message; }
+}
+function closePOItem(){ document.getElementById("pov").classList.remove("show"); }
+function exportPOCSV(){
+  if(!POROWS.length) return;
+  const cols=["purch_id","line_num","delivery_date","days_late","vendor_id","vendor_name","created_by","item_code","item_name",
+              "remain_purch","purch_unit","remain_invent","unit","purch_price","remain_value","received_qty","stock_central","created_date"];
+  const q=v=>{ const s=String(v??""); return /[",\n]/.test(s)? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csv="\ufeff"+[cols.join(","),...POROWS.map(r=>cols.map(c=>q(r[c])).join(","))].join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`central_po_${POKIND}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
 }
 
 /* ---------- central: dead stock ---------- */
@@ -1232,7 +1359,9 @@ function exportLogCSV(){
 document.getElementById("p").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 document.getElementById("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
 document.getElementById("hov").addEventListener("click",e=>{if(e.target.id==="hov")closeHist();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape" && document.getElementById("hov").classList.contains("show")) closeHist();});
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return;
+  if(document.getElementById("pov").classList.contains("show")) closePOItem();
+  else if(document.getElementById("hov").classList.contains("show")) closeHist(); });
 
 if(TOKEN && ME){ startApp(); } else { document.getElementById("login").style.display="grid"; }
 </script>
